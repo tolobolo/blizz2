@@ -1,0 +1,12 @@
+[
+  {
+    "label": "Build mod jar",
+    "command": "export JAVA_HOME=/home/emrys/.sdkman/candidates/java/25.0.5.1+2-tem && ./gradlew build && xdg-open build/libs",
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "Run Minecraft with the mod",
+    "command": "export JAVA_HOME=/home/emrys/.sdkman/candidates/java/25.0.5.1+2-tem && ./gradlew runClient",
+    "cwd": "$ZED_WORKTREE_ROOT"
+  }
+]

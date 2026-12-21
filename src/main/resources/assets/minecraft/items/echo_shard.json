@@ -1,0 +1,167 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "strength_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/strength_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/strength_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/strength_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "speed_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/speed_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/speed_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/speed_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "buff_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/buff_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/buff_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/buff_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "gravity_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/gravity_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/gravity_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/gravity_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "fire_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/fire_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/fire_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/fire_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "heart",
+        "model": {
+          "type": "minecraft:model",
+          "model": "blizz_smp:item/heart"
+        }
+      },
+      {
+        "when": "gem_cycler",
+        "model": {
+          "type": "minecraft:model",
+          "model": "blizz_smp:item/gem_cycler"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/echo_shard"
+    }
+  }
+}

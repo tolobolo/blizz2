@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "D": "minecraft:diamond",
+    "K": "minecraft:trial_key",
+    "S": "minecraft:nether_star",
+    "N": "minecraft:netherite_scrap"
+  },
+  "pattern": [
+    "DKD",
+    "KSK",
+    "NKN"
+  ],
+  "result": {
+    "id": "minecraft:echo_shard",
+    "components": {
+      "minecraft:custom_data": {
+        "blizz_smp_item": "gem_cycler"
+      },
+      "minecraft:item_name": {
+        "text": "Gem Cycler",
+        "color": "light_purple",
+        "italic": false
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "gem_cycler"
+        ]
+      },
+      "minecraft:lore": [
+        {
+          "text": "Right-click: your gem becomes a random other gem after 30s",
+          "color": "gray",
+          "italic": false
+        }
+      ]
+    }
+  }
+}

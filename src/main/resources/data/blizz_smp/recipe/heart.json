@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "N": "minecraft:netherite_scrap",
+    "A": "minecraft:golden_apple",
+    "T": "minecraft:netherite_upgrade_smithing_template"
+  },
+  "pattern": [
+    "N",
+    "A",
+    "T"
+  ],
+  "result": {
+    "id": "minecraft:echo_shard",
+    "components": {
+      "minecraft:custom_data": {
+        "blizz_smp_item": "heart"
+      },
+      "minecraft:item_name": {
+        "text": "Heart",
+        "color": "red",
+        "italic": false
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "heart"
+        ]
+      },
+      "minecraft:lore": [
+        {
+          "text": "Right-click: +1 life for your gem",
+          "color": "gray",
+          "italic": false
+        }
+      ]
+    }
+  }
+}

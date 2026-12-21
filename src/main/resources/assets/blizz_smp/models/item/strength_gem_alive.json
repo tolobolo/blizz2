@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "blizz_smp:item/strength_gem_alive"
+  }
+}

@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "blizz_smp",
+	"version": "${version}",
+	"name": "Blizz SMP",
+	"description": "Server-side tweaks for the Blizz SMP.",
+	"authors": [
+		"emrys"
+	],
+	"license": "CC0-1.0",
+	"icon": "assets/blizz_smp/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.emrys.blizz_smp.BlizzSmp"
+		]
+	},
+	"mixins": [
+		"blizz_smp.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
