@@ -1,6 +1,6 @@
 package com.emrys.blizz_smp.mixin;
 
-import com.emrys.blizz_smp.gem.ShadowGem;
+import com.emrys.blizz_smp.gem.VoidGem;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -16,12 +16,12 @@ public class AbstractArrowMixin {
 	@Inject(method = "onHitEntity", at = @At("HEAD"), cancellable = true)
 	private void blizz_smp$gemArrowHit(EntityHitResult hit, CallbackInfo ci) {
 		AbstractArrow self = (AbstractArrow) (Object) this;
-		if (!self.entityTags().contains(ShadowGem.ARROW_TAG) || !(self.level() instanceof ServerLevel level)) {
+		if (!self.entityTags().contains(VoidGem.ARROW_TAG) || !(self.level() instanceof ServerLevel level)) {
 			return;
 		}
 		Entity target = hit.getEntity();
 		Entity owner = self.getOwner();
-		target.hurtServer(level, ShadowGem.arrowDamage(self, owner != null ? owner : self), ShadowGem.ARROW_DAMAGE);
+		target.hurtServer(level, VoidGem.arrowDamage(self, owner != null ? owner : self), VoidGem.ARROW_DAMAGE);
 		self.discard();
 		ci.cancel();
 	}

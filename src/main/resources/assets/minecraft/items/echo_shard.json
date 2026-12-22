@@ -145,6 +145,34 @@
         }
       },
       {
+        "when": "void_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/void_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/void_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/void_gem_alive"
+          }
+        }
+      },
+      {
         "when": "shadow_gem",
         "model": {
           "type": "minecraft:select",

@@ -53,7 +53,8 @@ public final class GemKeeper {
 			}
 			GravityGem.tickHeavy(server);
 			FireGem.tickCharge(server);
-			ShadowGem.tickArrows(server);
+			VoidGem.tickArrows(server);
+			ShadowGem.tickHidden(server);
 			VillageGem.tickGolems(server);
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {

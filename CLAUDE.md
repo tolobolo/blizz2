@@ -56,7 +56,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   same SHA-1) and they are COMMITTED, so GitHub serves the pack. server.properties:
   `resource-pack=https://raw.githubusercontent.com/tolobolo/blizz2/<branch>/resourcepack/blizz_smp-resourcepack.zip`
   and `resource-pack-sha1=<contents of the .sha1 file>`. After a texture change: build, commit, push, and put the
-  new sha1 in server.properties (a wrong sha1 = players get the old cached pack or a download error). Without the pack they see echo shards with the right names.
+  new sha1 in server.properties and in README.md (a wrong sha1 = players get the old cached pack or a download error). Without the pack they see echo shards with the right names.
 - Resource pack format: `resourcepack/pack.mcmeta` (min/max_format 104 for 26.4.1; update with Minecraft).
 - Ops can give hearts/cyclers with `/gem item <players> <heart|gem_cycler> [count]` (`/give` would need all components).
 
@@ -95,12 +95,21 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     `blizz_smp_fire_orb` and removed on load if left over. Explosion power 11.5 = fully charged TNT minecart
     (4 + 1.5 * 5), breaks blocks like TNT, no fire (`mixin/LargeFireballMixin`; our fireballs carry the entity tag
     `blizz_smp_fire_gem`). Charge is lost if the gem changes or dies. Secondary Fire Resistance.
-  - Shadow gem (purple): primary = first right-click: 5 arrows appear and circle the player (item displays, show only,
-    via `Displays`); each next right-click shoots one from its spot to where you look (64 blocks); cooldown starts
-    after the 5th. Unshot arrows stay until shot (in memory; lost if the gem changes/dies, logout, restart).
-    6 damage each with damage type `blizz_smp:gem_arrow` (tagged bypasses_armor + bypasses_cooldown, so armor and
-    hit-immunity don't stop it; death message like a normal arrow). Arrows carry tag `blizz_smp_gem_arrow`, hit
-    handled in `mixin/AbstractArrowMixin`, can't be picked up. Secondary Invisibility (armor/held items still show).
+  - Void gem (purple, was the first "shadow gem"): primary = first right-click: 5 arrows appear and circle the player
+    (item displays, show only, via `Displays`); each next right-click shoots one from its spot to where you look
+    (64 blocks); cooldown starts after the 5th. Unshot arrows stay until shot (in memory; lost if the gem
+    changes/dies, logout, restart). 6 damage each with damage type `blizz_smp:gem_arrow` (tagged bypasses_armor +
+    bypasses_cooldown, so armor and hit-immunity don't stop it; death message like a normal arrow). Arrows carry
+    tag `blizz_smp_gem_arrow`, hit handled in `mixin/AbstractArrowMixin`, can't be picked up.
+    Secondary = ender pearl master: own pearls do no damage on landing (`mixin/ThrownEnderpearlMixin`) and the pearl
+    cooldown is halved, 0.5 s (`mixin/UseCooldownMixin`; the server sends cooldowns to the client).
+    (User first wanted "walk through leaves": impossible without the mod on the client, because each client
+    computes its own collisions. Don't retry that.)
+  - Shadow gem (black): primary = 30 s true invisibility: Invisibility without particles, AND other players get
+    empty armor/hand slots (`mixin/ClientboundSetEquipmentPacketMixin` blanks equipment packets for hidden players'
+    entity ids; real equipment is re-sent when it ends), mobs notice you like a naked invisible player
+    (`mixin/LivingEntityMixin`). Ends only on a critical hit (`mixin/PlayerMixin`, attackVisualEffects) or after 30 s;
+    cooldown starts then. In memory only. No particles while hidden (on purpose). Secondary Invisibility (armor shows).
   - Village gem (green): primary = summon an iron golem for 15 s (tag `blizz_smp_golem`). It attacks whoever hit the
     player or whom the player hit (last 5 s), never the player, follows the player, then poofs. Attack damage 5
     instead of 15 (hits 2.5-6.5 instead of 7.5-21.5) but the same knockback (vanilla's fixed 0.4 upward push in
@@ -117,11 +126,11 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   strength: red swirls at the hand while the super attack is charged; speed: yellow swirls + electric sparks during
   Haste V; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
-  shadow: purple swirls + witch sparks at each circling arrow; village: happy-villager sparkles + green swirls
+  void: purple swirls + witch sparks at each circling arrow; shadow: none (it's invisibility); village: happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
   Every gem: a puff of its colour when the cooldown is over ("ready", `Gem.tickReady`).
   New gems: override `tickActive(player, now)` for "primary is active" particles.
-- Show-only floating items (fire orb, shadow arrows): `Displays.spawn` (tag `blizz_smp_display`); GemKeeper removes
+- Show-only floating items (fire orb, void arrows): `Displays.spawn` (tag `blizz_smp_display`); GemKeeper removes
   tagged leftovers (displays, golems, fire orb) when entities load.
 - `gem_crafting_material.png`: crafting material, not used yet.
 - Not decided yet: more gem types, crafting recipes.
@@ -138,13 +147,14 @@ Numbers come from `tools/balance/` (vanilla physics/damage formulas; run with `p
 | Buff | dash up to 17.6 blocks | - | 13 s |
 | Gravity | target loses 9 blocks forward + 18.4 climbing in 15 s | 15 s | 21 s |
 | Fire | fireball up to 162 dmg | - (starts on firing; +15 s charge before) | 122 s |
-| Shadow | 5 arrows x 6 dmg through armor = 30 dmg | - (starts after the 5th arrow) | 23 s |
+| Void | 5 arrows x 6 dmg through armor = 30 dmg | - (starts after the 5th arrow) | 23 s |
+| Shadow | 30 s true invisibility (no damage/movement: picked by hand) | 30 s (or until a crit) | 60 s |
 | Village | golem: 15 hits x 6.5 = 97.5 dmg | 15 s | 73 s |
 
 ### Textures
 `gem.png` is the source: 3 frames of 16x16, left to right alive, cracked, dead (orange).
 Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [saturation] [brightness]` writes
-(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `shadow 280`, green: `village 120`; saturation 0 = gray scale)
+(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`; saturation 0 = gray scale)
 `<name>_gem_alive/cracked/dead.png`. Then add `models/item/<name>_gem_*.json` (copy strength's), add the gem to
 `GEMS` in `tools/gen_item_models.py` and run it. The stage is the 2nd custom_model_data string
 ("alive"/"cracked"/"dead"), set by the server (`Gem.updateDisplay`).
@@ -165,7 +175,7 @@ Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [
 - `src/main/java/com/emrys/blizz_smp/gem/`:
   - `CustomItems`: vanilla-item helpers (id in custom_data, name, model, lore); `CustomItemEvents`: right-click
   - `Gem`: base class (primary on use, secondary in off hand, lives display)
-  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `ShadowGem`, `VillageGem`: the gems
+  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `VoidGem`, `ShadowGem`, `VillageGem`: the gems
   - `Displays`: show-only floating items
   - `Gems`: the list of all gem types, lookups by item stack / player
   - `GemData`: per-player gem type + lives (Fabric persistent attachment, copied on death)

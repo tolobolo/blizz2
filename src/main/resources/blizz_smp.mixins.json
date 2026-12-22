@@ -5,11 +5,15 @@
 	"mixins": [
 		"AbstractArrowMixin",
 		"BundleContentsMixin",
+		"ClientboundSetEquipmentPacketMixin",
 		"InventoryMixin",
 		"LargeFireballMixin",
+		"LivingEntityMixin",
 		"PlayerMixin",
 		"ShulkerBoxSlotMixin",
-		"SlotMixin"
+		"SlotMixin",
+		"ThrownEnderpearlMixin",
+		"UseCooldownMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

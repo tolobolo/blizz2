@@ -1,59 +1,48 @@
 package com.emrys.blizz_smp.gem;
 
-import com.emrys.blizz_smp.BlizzSmp;
-import net.minecraft.ChatFormatting;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageType;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.arrow.Arrow;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Display;
+import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 
 /**
- * Purple gem.
- * Primary: first right-click: 5 arrows appear and circle around the player (display entities, show only).
- *   Every next right-click shoots one of them to where the player looks; the cooldown starts after the 5th.
- *   The arrows stay until shot (lost if the gem changes, dies, or the player logs out / server restarts).
- *   Each does 6 damage (a full bow shot) that ignores armor and the hit-immunity time, so all 5 count
- *   (damage type blizz_smp:gem_arrow from the mod's data pack; hit handled in mixin/AbstractArrowMixin).
- *   The arrows can't be picked up.
- * Secondary (off hand): Invisibility.
+ * Black gem.
+ * Primary: 30 s of true invisibility: Invisibility (no particles) and other players don't see your armor or held
+ *   items either (mixin/ClientboundSetEquipmentPacketMixin sends them empty slots); mobs barely notice you
+ *   (mixin/LivingEntityMixin). Ends early only when you land a critical hit (mixin/PlayerMixin).
+ *   The cooldown starts when it ends. In memory only (lost on logout/restart; the effect then shows armor again).
+ * Secondary (off hand): Invisibility (armor and held items still show).
  */
 public class ShadowGem extends Gem {
-	public static final String ARROW_TAG = "blizz_smp_gem_arrow";
-	public static final float ARROW_DAMAGE = 6.0F;
-	public static final ResourceKey<DamageType> GEM_ARROW = ResourceKey.create(Registries.DAMAGE_TYPE, BlizzSmp.id("gem_arrow"));
-	private static final int ARROWS = 5;
-	private static final double RANGE = 64.0;
+	private static final int SECONDS = 30;
+
+	/** Player -> server tick when the true invisibility ends. */
+	private static final Map<UUID, Long> HIDDEN = new HashMap<>();
+	/** Entity ids of hidden players, for the packet mixin (packets only carry the id). */
+	private static final Set<Integer> HIDDEN_IDS = new HashSet<>();
 
 	public ShadowGem() {
-		super("shadow_gem", "Shadow Gem", ChatFormatting.DARK_PURPLE, 0x9B30FF, 0, 23); // 5 arrows x 6 = 30 dmg through armor = 15 hearts
+		super("shadow_gem", "Shadow Gem", ChatFormatting.DARK_GRAY, 0x303030, SECONDS, 60); // no damage/movement: cooldown picked by hand
 	}
 
 	@Override
 	protected String primaryDescription() {
-		return "5 circling arrows; each click shoots one (ignores armor)";
+		return "True invisibility for 30s (armor and items hidden too), ends when you crit";
 	}
 
 	@Override
@@ -61,89 +50,84 @@ public class ShadowGem extends Gem {
 		return "Invisibility";
 	}
 
-	/** Player -> arrows circling them, not shot yet. In memory only. */
-	private static final Map<UUID, List<Display.ItemDisplay>> LOADED = new HashMap<>();
+	/** True while the player's true invisibility is on (used by the mixins). */
+	public static boolean isHidden(LivingEntity entity) {
+		return entity instanceof ServerPlayer && HIDDEN.containsKey(entity.getUUID());
+	}
 
 	@Override
 	protected boolean primary(ServerPlayer player) {
-		List<Display.ItemDisplay> loaded = LOADED.get(player.getUUID());
-		if (loaded == null || loaded.isEmpty()) {
-			loaded = new ArrayList<>();
-			for (int i = 0; i < ARROWS; i++) {
-				loaded.add(Displays.spawn(player.level(), ringPosition(player, i, ARROWS), new ItemStack(Items.ARROW), 0.8F));
-			}
-			LOADED.put(player.getUUID(), loaded);
-			player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-				SoundEvents.CROSSBOW_LOADING_END.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
-			player.sendSystemMessage(Component.literal("5 arrows ready - right-click to shoot one").withStyle(ChatFormatting.DARK_PURPLE), true);
-			return false;
+		if (HIDDEN.containsKey(player.getUUID())) {
+			return false; // already on
 		}
-		Display.ItemDisplay next = loaded.removeLast();
-		Vec3 from = next.position();
-		next.discard();
-		shoot(player, from);
-		if (loaded.isEmpty()) {
-			LOADED.remove(player.getUUID());
-			return true; // last arrow: cooldown starts now
+		HIDDEN.put(player.getUUID(), (long) player.level().getServer().getTickCount() + SECONDS * 20L);
+		HIDDEN_IDS.add(player.getId());
+		player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, SECONDS * 20, 0, false, false, true));
+		sendEquipment(player); // the packet mixin blanks it now
+		player.sendSystemMessage(Component.literal("You vanish").withStyle(ChatFormatting.DARK_GRAY), true);
+		return false; // cooldown starts when it ends
+	}
+
+	/** Critical hit: true invisibility ends. Called from mixin/PlayerMixin. */
+	public static void onCrit(ServerPlayer player) {
+		if (HIDDEN.remove(player.getUUID()) != null) {
+			HIDDEN_IDS.remove(player.getId());
+			reveal(player);
+			player.sendSystemMessage(Component.literal("Your crit revealed you").withStyle(ChatFormatting.GRAY), true);
 		}
-		player.sendSystemMessage(Component.literal(loaded.size() + " arrows left").withStyle(ChatFormatting.DARK_PURPLE), true);
-		return false;
 	}
 
-	private static void shoot(ServerPlayer player, Vec3 from) {
-		Vec3 eye = player.getEyePosition();
-		Vec3 aim = player.level().clip(new ClipContext(eye, eye.add(player.getLookAngle().scale(RANGE)),
-			ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
-		Arrow arrow = new Arrow(player.level(), player, new ItemStack(Items.ARROW), null);
-		arrow.setPos(from.x, from.y, from.z);
-		arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
-		Vec3 dir = aim.subtract(from);
-		arrow.shoot(dir.x, dir.y, dir.z, 3.0F, 0.0F);
-		arrow.addTag(ARROW_TAG);
-		player.level().addFreshEntity(arrow);
-		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-			SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.0F, 1.0F);
-	}
-
-	/** Spot i of n on a slowly turning circle around the player, at shoulder height. */
-	private static Vec3 ringPosition(ServerPlayer player, int i, int n) {
-		double angle = 2 * Math.PI * i / n + player.tickCount * 0.08;
-		return player.position().add(Math.cos(angle) * 1.3, 1.4, Math.sin(angle) * 1.3);
-	}
-
-	/** Every server tick: keep the circling arrows around their player; remove them if the gem is gone or dead. */
-	public static void tickArrows(MinecraftServer server) {
-		Iterator<Map.Entry<UUID, List<Display.ItemDisplay>>> it = LOADED.entrySet().iterator();
+	/** Every server tick: countdown, and end it when time is up or the gem changes/dies. */
+	public static void tickHidden(MinecraftServer server) {
+		long now = server.getTickCount();
+		Iterator<Map.Entry<UUID, Long>> it = HIDDEN.entrySet().iterator();
 		while (it.hasNext()) {
-			Map.Entry<UUID, List<Display.ItemDisplay>> entry = it.next();
+			Map.Entry<UUID, Long> entry = it.next();
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-			List<Display.ItemDisplay> arrows = entry.getValue();
-			boolean keep = player != null && Gems.gemOf(player) == Gems.SHADOW_GEM && !GemData.get(player).isDead();
-			if (!keep) {
-				arrows.forEach(Display.ItemDisplay::discard);
+			if (player == null) {
 				it.remove();
+				HIDDEN_IDS.clear();
+				HIDDEN.keySet().forEach(uuid -> {
+					ServerPlayer other = server.getPlayerList().getPlayer(uuid);
+					if (other != null) {
+						HIDDEN_IDS.add(other.getId());
+					}
+				});
 				continue;
 			}
-			for (int i = 0; i < arrows.size(); i++) {
-				Display.ItemDisplay arrow = arrows.get(i);
-				Vec3 pos = ringPosition(player, i, arrows.size());
-				if (arrow.isRemoved() || arrow.level() != player.level()) {
-					arrow.discard();
-					arrow = Displays.spawn(player.level(), pos, new ItemStack(Items.ARROW), 0.8F);
-					arrows.set(i, arrow);
-				}
-				arrow.setPos(pos.x, pos.y, pos.z);
-				if (player.tickCount % 4 == 0) {
-					Gems.SHADOW_GEM.colorParticles(player.level(), pos, 1, 0.05, 0.05);
-					GemParticles.send(player.level(), ParticleTypes.WITCH, pos.x, pos.y, pos.z, 1, 0.1, 0.1, 0.1, 0.0);
-				}
+			boolean keep = now < entry.getValue() && player.isAlive()
+				&& Gems.gemOf(player) == Gems.SHADOW_GEM && !GemData.get(player).isDead();
+			if (!keep) {
+				it.remove();
+				HIDDEN_IDS.remove(player.getId());
+				reveal(player);
+				player.sendSystemMessage(Component.literal("You are visible again").withStyle(ChatFormatting.GRAY), true);
+			} else if ((entry.getValue() - now) % 20 == 0) {
+				player.sendSystemMessage(Component.literal("Truly invisible: " + (entry.getValue() - now) / 20 + "s")
+					.withStyle(ChatFormatting.DARK_GRAY), true);
 			}
 		}
 	}
 
-	/** Damage source for a gem arrow: ignores armor and hit-immunity, death message like a normal arrow. */
-	public static DamageSource arrowDamage(Entity arrow, Entity owner) {
-		return new DamageSource(arrow.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(GEM_ARROW), arrow, owner);
+	/** Ends the invisibility (the secondary gives it back next tick if the gem is in the off hand) and starts the cooldown. */
+	private static void reveal(ServerPlayer player) {
+		player.removeEffect(MobEffects.INVISIBILITY);
+		sendEquipment(player);
+		Gems.SHADOW_GEM.startCooldown(player);
+	}
+
+	/** Sends the player's armor and held items to everyone who sees them (blank while hidden, via the packet mixin). */
+	private static void sendEquipment(ServerPlayer player) {
+		List<Pair<EquipmentSlot, ItemStack>> slots = new ArrayList<>();
+		for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+			slots.add(Pair.of(slot, player.getItemBySlot(slot).copy()));
+		}
+		player.level().getChunkSource().sendToTrackingPlayers(player, new ClientboundSetEquipmentPacket(player.getId(), slots));
+	}
+
+	/** True if this entity id belongs to a truly invisible player. */
+	public static boolean isHiddenId(int entityId) {
+		return HIDDEN_IDS.contains(entityId);
 	}
 
 	@Override
