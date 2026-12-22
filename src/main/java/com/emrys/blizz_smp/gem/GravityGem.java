@@ -44,7 +44,7 @@ public class GravityGem extends Gem {
 	private static final Map<UUID, Long> HEAVY_UNTIL = new HashMap<>();
 
 	public GravityGem() {
-		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 15, 21); // target loses 27.5 blocks of movement in 15 s
+		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 0x707070, 15, 21); // target loses 27.5 blocks of movement in 15 s
 	}
 
 	@Override
@@ -107,6 +107,17 @@ public class GravityGem extends Gem {
 		}
 	}
 
+	/** Gray dust raining down around an entity that has heavy gravity. */
+	private static void showHeavy(MinecraftServer server, UUID id) {
+		for (ServerLevel level : server.getAllLevels()) {
+			Entity entity = level.getEntity(id);
+			if (entity != null) {
+				Gems.GRAVITY_GEM.colorParticles(level, entity.position().add(0, entity.getBbHeight() + 0.3, 0), 4, 0.4, 0.2);
+				return;
+			}
+		}
+	}
+
 	/** Every server tick: take the heavy gravity off when its time is up. */
 	public static void tickHeavy(MinecraftServer server) {
 		if (HEAVY_UNTIL.isEmpty()) {
@@ -117,6 +128,9 @@ public class GravityGem extends Gem {
 		while (it.hasNext()) {
 			Map.Entry<UUID, Long> entry = it.next();
 			if (entry.getValue() > now) {
+				if (now % 3 == 0) {
+					showHeavy(server, entry.getKey());
+				}
 				continue;
 			}
 			it.remove();

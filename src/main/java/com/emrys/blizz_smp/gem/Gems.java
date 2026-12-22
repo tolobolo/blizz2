@@ -13,9 +13,11 @@ public final class Gems {
 	public static final Gem BUFF_GEM = new BuffGem();
 	public static final Gem GRAVITY_GEM = new GravityGem();
 	public static final Gem FIRE_GEM = new FireGem();
+	public static final Gem SHADOW_GEM = new ShadowGem();
+	public static final Gem VILLAGE_GEM = new VillageGem();
 
 	/** Every gem type a player can have. */
-	public static final List<Gem> ALL = List.of(STRENGTH_GEM, SPEED_GEM, BUFF_GEM, GRAVITY_GEM, FIRE_GEM);
+	public static final List<Gem> ALL = List.of(STRENGTH_GEM, SPEED_GEM, BUFF_GEM, GRAVITY_GEM, FIRE_GEM, SHADOW_GEM, VILLAGE_GEM);
 
 	private Gems() {
 	}

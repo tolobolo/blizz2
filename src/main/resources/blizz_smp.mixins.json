@@ -3,6 +3,7 @@
 	"package": "com.emrys.blizz_smp.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"AbstractArrowMixin",
 		"BundleContentsMixin",
 		"InventoryMixin",
 		"LargeFireballMixin",

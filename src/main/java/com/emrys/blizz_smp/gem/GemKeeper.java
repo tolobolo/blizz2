@@ -44,19 +44,28 @@ public final class GemKeeper {
 				enforce(player);
 				for (Gem gem : Gems.ALL) {
 					gem.tickSecondary(player);
+					gem.tickReady(player, server.getTickCount());
+				}
+				Gem own = Gems.gemOf(player);
+				if (own != null && !player.isSpectator()) {
+					own.tickActive(player, server.getTickCount());
 				}
 			}
 			GravityGem.tickHeavy(server);
 			FireGem.tickCharge(server);
+			ShadowGem.tickArrows(server);
+			VillageGem.tickGolems(server);
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
 			if (entity instanceof ItemEntity item && Gems.isGem(item.getItem())) {
 				entity.discard();
 			}
-			if (entity.entityTags().contains(FireGem.ORB_TAG)) {
+			if (entity.entityTags().contains(FireGem.ORB_TAG) || entity.entityTags().contains(Displays.TAG)
+				|| entity.entityTags().contains(VillageGem.GOLEM_TAG)) {
 				entity.discard(); // leftover hovering fire charge (e.g. after a restart)
 			}
 		});
+		VillageGem.init();
 		ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
 			SavedGem saved = KEPT_ON_DEATH.remove(oldPlayer.getUUID());
 			if (saved != null) {

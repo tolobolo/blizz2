@@ -14,6 +14,13 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.UseCooldown;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Base class for every gem type. A gem is a vanilla item (see CustomItems); this class is its behaviour.
@@ -31,6 +38,8 @@ public abstract class Gem {
 	/** Shown name, e.g. "Strength Gem". */
 	private final String name;
 	private final ChatFormatting color;
+	/** RGB colour for this gem's particles, e.g. 0xFF3030. */
+	private final int particleColor;
 	/** Seconds the primary's effect lasts (0 = instant). */
 	private final int effectSeconds;
 	/** Seconds of cooldown AFTER the effect is over. */
@@ -41,10 +50,11 @@ public abstract class Gem {
 	 * 0.75 s per block of movement it gives or takes away. The cooldown counts from when the effect is over:
 	 * the item cooldown is set to effect + cooldown when the ability is used, so it can't be reused meanwhile.
 	 */
-	protected Gem(String id, String name, ChatFormatting color, int effectSeconds, int cooldownSeconds) {
+	protected Gem(String id, String name, ChatFormatting color, int particleColor, int effectSeconds, int cooldownSeconds) {
 		this.id = id;
 		this.name = name;
 		this.color = color;
+		this.particleColor = particleColor;
 		this.effectSeconds = effectSeconds;
 		this.cooldownSeconds = cooldownSeconds;
 	}
@@ -117,9 +127,42 @@ public abstract class Gem {
 		return InteractionResult.SUCCESS;
 	}
 
+	/** Server tick when each player's cooldown for this gem ends (for the "ready" puff). */
+	private final Map<UUID, Long> readyAt = new HashMap<>();
+
 	/** Puts this gem's primary on cooldown for the player. */
 	public void startCooldown(ServerPlayer player) {
-		player.getCooldowns().addCooldown(cooldownGroup(), (effectSeconds + cooldownSeconds) * 20);
+		int ticks = (effectSeconds + cooldownSeconds) * 20;
+		player.getCooldowns().addCooldown(cooldownGroup(), ticks);
+		readyAt.put(player.getUUID(), (long) player.level().getServer().getTickCount() + ticks);
+	}
+
+	/** Called by GemKeeper every tick: a small puff in the gem's colour when the primary is ready again. */
+	public void tickReady(ServerPlayer player, long now) {
+		Long at = readyAt.get(player.getUUID());
+		if (at == null || now < at) {
+			return;
+		}
+		readyAt.remove(player.getUUID());
+		if (Gems.gemOf(player) == this) {
+			colorParticles(player.level(), player.position().add(0, 1.0, 0), 25, 0.5, 0.6);
+		}
+	}
+
+	/**
+	 * Particles in this gem's colour (potion-swirl particles, "entity_effect"), seen by everyone nearby.
+	 * Not dust: PvP texture packs often make the generic/flame particle textures invisible (see GemParticles).
+	 */
+	public void colorParticles(ServerLevel level, Vec3 pos, int count, double spreadXZ, double spreadY) {
+		GemParticles.send(level, ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0xFF000000 | particleColor),
+			pos.x, pos.y, pos.z, count, spreadXZ, spreadY, spreadXZ, 0.0);
+	}
+
+	/**
+	 * Runs every tick for the player whose gem this is: particles that show the primary is active.
+	 * Only for the primary (secondaries show nothing on purpose).
+	 */
+	protected void tickActive(ServerPlayer player, long now) {
 	}
 
 	/** Called by GemKeeper every tick for every gem type. */

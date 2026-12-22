@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.core.particles.ParticleTypes;
 import com.mojang.math.Transformation;
 import net.minecraft.util.Brightness;
 import net.minecraft.world.entity.Display;
@@ -46,7 +47,7 @@ public class FireGem extends Gem {
 	private static final Map<UUID, Display.ItemDisplay> ORBS = new HashMap<>();
 
 	public FireGem() {
-		super("fire_gem", "Fire Gem", ChatFormatting.GOLD, 0, 122); // fireball up to 162 damage = 81 hearts
+		super("fire_gem", "Fire Gem", ChatFormatting.GOLD, 0xFF8C00, 0, 122); // fireball up to 162 damage = 81 hearts
 	}
 
 	@Override
@@ -108,6 +109,7 @@ public class FireGem extends Gem {
 			}
 			long left = entry.getValue() - now;
 			updateOrb(player, 1.0F - Math.max(0, left) / (float) CHARGE_TICKS);
+			showFlames(player, left <= 0, now);
 			if (left == 0) {
 				player.sendSystemMessage(Component.literal("Fireball charged! Right-click the gem to fire.")
 					.withStyle(ChatFormatting.GOLD), true);
@@ -117,6 +119,19 @@ public class FireGem extends Gem {
 				player.sendSystemMessage(Component.literal("Charging fireball... " + (left / 20) + "s")
 					.withStyle(ChatFormatting.GOLD), true);
 			}
+		}
+	}
+
+	/** Orange glow around the hovering fireball: a little while charging, a lot when charged. */
+	private static void showFlames(ServerPlayer player, boolean charged, long now) {
+		Vec3 pos = orbPosition(player);
+		if (charged) {
+			if (now % 2 == 0) {
+				GemParticles.send(player.level(), ParticleTypes.WAX_ON, pos.x, pos.y, pos.z, 3, 0.3, 0.3, 0.3, 0.0);
+				Gems.FIRE_GEM.colorParticles(player.level(), pos, 2, 0.4, 0.4);
+			}
+		} else if (now % 5 == 0) {
+			GemParticles.send(player.level(), ParticleTypes.WAX_ON, pos.x, pos.y, pos.z, 1, 0.2, 0.2, 0.2, 0.0);
 		}
 	}
 

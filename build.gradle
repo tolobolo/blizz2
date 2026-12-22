@@ -93,20 +93,25 @@ tasks.register('installMod', Copy) {
 }
 
 // ./gradlew resourcePack : the textures as a resource pack, for players WITHOUT the mod (see CLAUDE.md "Vanilla items").
-// Host the zip somewhere (direct download link) and set resource-pack + resource-pack-sha1 in server.properties.
+// Written into the repo (resourcepack/blizz_smp-resourcepack.zip + .sha1) so it is committed and served by GitHub.
+// The zip is reproducible: same files -> same SHA-1.
 def resourcePackTask = tasks.register('resourcePack', Zip) {
 	group = 'fabric'
 	description = 'Builds the resource pack zip (textures for players without the mod).'
 	archiveFileName = 'blizz_smp-resourcepack.zip'
-	destinationDirectory = layout.buildDirectory.dir('resourcepack')
+	destinationDirectory = layout.projectDirectory.dir('resourcepack')
+	preserveFileTimestamps = false
+	reproducibleFileOrder = true
 	from('src/main/resources/assets') { into 'assets' }
 	from('src/main/resources/assets/blizz_smp/icon.png') { rename { 'pack.png' } }
 	from('resourcepack/pack.mcmeta')
 	def zipFile = archiveFile
+	def shaFile = layout.projectDirectory.file('resourcepack/blizz_smp-resourcepack.sha1')
+	outputs.file(shaFile)
 	doLast {
 		def digest = java.security.MessageDigest.getInstance('SHA-1')
-		def bytes = zipFile.get().asFile.bytes
-		def sha1 = digest.digest(bytes).collect { String.format('%02x', it) }.join()
+		def sha1 = digest.digest(zipFile.get().asFile.bytes).collect { String.format('%02x', it) }.join()
+		shaFile.asFile.text = sha1 + '\n'
 		println "Resource pack: ${zipFile.get().asFile}"
 		println "resource-pack-sha1=${sha1}"
 	}
