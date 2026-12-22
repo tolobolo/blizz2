@@ -25,10 +25,13 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Base class for every gem type. A gem is a vanilla item (see CustomItems); this class is its behaviour.
  *
- * - Primary: right-click with the gem in the MAIN hand (off hand does nothing). Then the gem goes on cooldown
- *   (right away, or later if the ability says so, like the strength gem's super attack).
- * - Secondary: active all the time, but ONLY while the gem is in the off hand (GemKeeper ticks it).
- * - A dead gem (0 lives) does nothing.
+ * - Primary (the attack): LEFT-click with the gem in the MAIN hand (mixin/ServerGamePacketListenerImplMixin: the
+ *   client sends a "punch" packet for every left-click, on air, mobs or blocks). Then the gem goes on cooldown
+ *   (right away, or later if the ability says so, like the strength gem's super attack). Shown on the item.
+ * - Secondary (the defence): SHIFT + right-click with the gem in the main hand. Own cooldown (action bar only).
+ *   Optional: gems without one say "none yet".
+ * - Passive: active all the time, but ONLY while the gem is in the off hand (GemKeeper ticks it).
+ * - A dead gem (0 lives) does nothing; a cracked gem (1-2 lives) has no secondary (see Lives for how lives change).
  *
  * Lives are stored on the player (see GemData), not on the item, so they survive switching gem type.
  */
@@ -60,7 +63,7 @@ public abstract class Gem {
 	}
 
 	/**
-	 * Runs when the player right-clicks the gem and it is not on cooldown.
+	 * Runs when the player left-clicks with the gem and it is not on cooldown.
 	 *
 	 * @return true to start the cooldown now; false if the ability starts it itself later (with startCooldown)
 	 */
@@ -69,17 +72,46 @@ public abstract class Gem {
 	/** Short text for the tooltip: what the primary does. */
 	protected abstract String primaryDescription();
 
-	/** Short text for the tooltip: what the secondary does. */
-	protected abstract String secondaryDescription();
-
-	/** Runs every tick while the gem is in the player's off hand (and alive). */
-	protected abstract void secondary(ServerPlayer player);
+	/** True if this gem has a secondary (shift + right-click). */
+	protected boolean hasSecondary() {
+		return false;
+	}
 
 	/**
-	 * Runs every tick while this gem's secondary is NOT active (not in the off hand, dead, or another gem type).
+	 * Runs on shift + right-click when the secondary is not on cooldown.
+	 *
+	 * @return true to start the secondary cooldown; false if nothing happened (no cooldown)
+	 */
+	protected boolean secondary(ServerPlayer player) {
+		return false;
+	}
+
+	/** Short text for the tooltip: what the secondary does. */
+	protected String secondaryDescription() {
+		return "none yet";
+	}
+
+	/** Seconds the secondary's effect lasts (the cooldown counts from its end, like the primary). */
+	protected int secondaryEffectSeconds() {
+		return 0;
+	}
+
+	/** Seconds of secondary cooldown after its effect is over. */
+	protected int secondaryCooldownSeconds() {
+		return 0;
+	}
+
+	/** Short text for the tooltip: what the passive does. */
+	protected abstract String passiveDescription();
+
+	/** Runs every tick while the gem is in the player's off hand (and alive). */
+	protected abstract void passive(ServerPlayer player);
+
+	/**
+	 * Runs every tick while this gem's passive is NOT active (not in the off hand, dead, or another gem type).
 	 * Only needed for secondaries that don't wear off by themselves, like attribute modifiers.
 	 */
-	protected void secondaryEnd(ServerPlayer player) {
+	protected void passiveEnd(ServerPlayer player) {
 	}
 
 	public String id() {
@@ -104,28 +136,59 @@ public abstract class Gem {
 		return CustomItems.is(stack, id);
 	}
 
-	/** True if this gem's secondary should be on for the player right now. */
-	public boolean secondaryActive(ServerPlayer player) {
+	/** True if this gem's passive should be on for the player right now. */
+	public boolean passiveActive(ServerPlayer player) {
 		return is(player.getOffhandItem()) && !GemData.get(player).isDead();
 	}
 
-	/** Called (server side) when the player right-clicks with this gem. */
-	public InteractionResult use(ServerPlayer player, ItemStack stack, boolean mainHand) {
-		if (!mainHand) {
-			return InteractionResult.PASS; // primary only from the main hand; the off hand is for the secondary
-		}
+	/** Left-click with this gem in the main hand (from mixin/ServerGamePacketListenerImplMixin): the primary. */
+	public void attack(ServerPlayer player, ItemStack stack) {
 		if (player.getCooldowns().isOnCooldown(stack)) {
-			return InteractionResult.PASS;
+			return;
 		}
 		if (GemData.get(player).isDead()) {
 			player.sendSystemMessage(Component.literal("Your gem is dead.").withStyle(ChatFormatting.GRAY), true);
-			return InteractionResult.FAIL;
+			return;
 		}
 		if (primary(player)) {
 			startCooldown(player);
 		}
-		return InteractionResult.SUCCESS;
 	}
+
+	/**
+	 * Right-click with this gem (UseItemCallback). Only shift + right-click in the main hand does something:
+	 * the secondary. CONSUME = no arm swing.
+	 */
+	public InteractionResult use(ServerPlayer player, ItemStack stack, boolean mainHand) {
+		if (!mainHand || !player.isShiftKeyDown()) {
+			return InteractionResult.PASS;
+		}
+		if (!hasSecondary()) {
+			player.sendSystemMessage(Component.literal(name + " has no secondary yet.").withStyle(ChatFormatting.GRAY), true);
+			return InteractionResult.CONSUME;
+		}
+		if (GemData.get(player).isCracked()) {
+			player.sendSystemMessage(Component.literal("Your gem is cracked: no secondary until it has 3 lives.")
+				.withStyle(ChatFormatting.GRAY), true);
+			return InteractionResult.CONSUME;
+		}
+		Long ready = secondaryReadyAt.get(player.getUUID());
+		if (ready != null && player.level().getServer().getTickCount() < ready) {
+			return InteractionResult.CONSUME;
+		}
+		if (GemData.get(player).isDead()) {
+			player.sendSystemMessage(Component.literal("Your gem is dead.").withStyle(ChatFormatting.GRAY), true);
+			return InteractionResult.CONSUME;
+		}
+		if (secondary(player)) {
+			int ticks = (secondaryEffectSeconds() + secondaryCooldownSeconds()) * 20;
+			secondaryReadyAt.put(player.getUUID(), (long) player.level().getServer().getTickCount() + ticks);
+		}
+		return InteractionResult.CONSUME;
+	}
+
+	/** Server tick when each player's secondary cooldown ends. */
+	private final Map<UUID, Long> secondaryReadyAt = new HashMap<>();
 
 	/** Server tick when each player's cooldown for this gem ends (for the "ready" puff). */
 	private final Map<UUID, Long> readyAt = new HashMap<>();
@@ -137,16 +200,71 @@ public abstract class Gem {
 		readyAt.put(player.getUUID(), (long) player.level().getServer().getTickCount() + ticks);
 	}
 
-	/** Called by GemKeeper every tick: a small puff in the gem's colour when the primary is ready again. */
+	/**
+	 * Called by GemKeeper every tick: while the primary/secondary is on cooldown, the seconds left in the action bar
+	 * (the text line above the hotbar), once a second; when one is ready again, "ready!" and a small puff in the
+	 * gem's colour. No text while a gem cycler reroll runs (that has its own countdown there).
+	 */
 	public void tickReady(ServerPlayer player, long now) {
-		Long at = readyAt.get(player.getUUID());
-		if (at == null || now < at) {
-			return;
+		UUID uuid = player.getUUID();
+		boolean mine = Gems.gemOf(player) == this;
+		boolean showText = mine && !GemData.get(player).isRerolling();
+		java.util.Map<String, Long> running = new java.util.LinkedHashMap<>();
+		List<String> nowReady = new java.util.ArrayList<>();
+		boolean puff = false;
+		Long primaryAt = readyAt.get(uuid);
+		if (primaryAt != null) {
+			if (now >= primaryAt) {
+				readyAt.remove(uuid);
+				nowReady.add("primary");
+				puff = true;
+			} else {
+				running.put("primary", primaryAt);
+			}
 		}
-		readyAt.remove(player.getUUID());
-		if (Gems.gemOf(player) == this) {
+		Long secondaryAt = secondaryReadyAt.get(uuid);
+		if (secondaryAt != null) {
+			if (now >= secondaryAt) {
+				secondaryReadyAt.remove(uuid);
+				nowReady.add("secondary");
+				puff = true;
+			} else {
+				running.put("secondary", secondaryAt);
+			}
+		}
+		java.util.Set<String> waiting = extraWaiting.computeIfAbsent(uuid, k -> new java.util.HashSet<>());
+		for (java.util.Map.Entry<String, Long> timer : (mine ? extraTimers(player) : java.util.Map.<String, Long>of()).entrySet()) {
+			if (now < timer.getValue()) {
+				running.put(timer.getKey(), timer.getValue());
+				waiting.add(timer.getKey());
+			} else if (waiting.remove(timer.getKey())) {
+				nowReady.add(timer.getKey()); // passive timers: text only, no puff (passives stay invisible)
+			}
+		}
+		if (puff && mine) {
 			colorParticles(player.level(), player.position().add(0, 1.0, 0), 25, 0.5, 0.6);
 		}
+		if (!showText) {
+			return;
+		}
+		if (!nowReady.isEmpty()) {
+			player.sendSystemMessage(Component.literal(name + ": " + String.join(" and ", nowReady) + " ready!").withStyle(color), true);
+		} else if (!running.isEmpty() && now % 20 == 0) {
+			List<String> parts = new java.util.ArrayList<>();
+			running.forEach((label, at) -> parts.add(label + " " + (at - now + 19) / 20 + "s"));
+			player.sendSystemMessage(Component.literal(name + ": " + String.join(", ", parts)).withStyle(color), true);
+		}
+	}
+
+	/** Player -> extra timers that were running last tick (to say "ready!" once). */
+	private final Map<UUID, java.util.Set<String>> extraWaiting = new HashMap<>();
+
+	/**
+	 * Extra countdowns to show in the cooldown line, e.g. a passive's own timer: label -> server tick when ready.
+	 * Ticks in the past are fine (they just aren't shown).
+	 */
+	protected Map<String, Long> extraTimers(ServerPlayer player) {
+		return Map.of();
 	}
 
 	/**
@@ -166,11 +284,11 @@ public abstract class Gem {
 	}
 
 	/** Called by GemKeeper every tick for every gem type. */
-	public void tickSecondary(ServerPlayer player) {
-		if (secondaryActive(player)) {
-			secondary(player);
+	public void tickPassive(ServerPlayer player) {
+		if (passiveActive(player)) {
+			passive(player);
 		} else {
-			secondaryEnd(player);
+			passiveEnd(player);
 		}
 	}
 
@@ -189,19 +307,28 @@ public abstract class Gem {
 			stack.set(DataComponents.USE_COOLDOWN, cooldown);
 		}
 		CustomItems.setLore(stack, List.of(
-			Component.literal("Primary (right-click, main hand): ").withStyle(ChatFormatting.GOLD)
+			Component.literal("Primary (left-click): ").withStyle(ChatFormatting.GOLD)
 				.append(Component.literal(primaryDescription()).withStyle(ChatFormatting.WHITE))
 				.withStyle(style -> style.withItalic(false)),
-			Component.literal("Secondary (off hand): ").withStyle(ChatFormatting.AQUA)
+			Component.literal("Secondary (shift + right-click): ").withStyle(ChatFormatting.LIGHT_PURPLE)
 				.append(Component.literal(secondaryDescription()).withStyle(ChatFormatting.WHITE))
 				.withStyle(style -> style.withItalic(false)),
+			Component.literal("Passive (off hand): ").withStyle(ChatFormatting.AQUA)
+				.append(Component.literal(passiveDescription()).withStyle(ChatFormatting.WHITE))
+				.withStyle(style -> style.withItalic(false)),
 			Component.literal("Cooldown: ").withStyle(ChatFormatting.GRAY)
-				.append(Component.literal(cooldownSeconds + "s" + (effectSeconds > 0 ? " (after the " + effectSeconds + "s effect)" : ""))
+				.append(Component.literal("primary " + cooldownText(effectSeconds, cooldownSeconds)
+					+ (hasSecondary() ? ", secondary " + cooldownText(secondaryEffectSeconds(), secondaryCooldownSeconds()) : ""))
 					.withStyle(ChatFormatting.WHITE))
 				.withStyle(style -> style.withItalic(false)),
-			Component.literal("Lives: " + lives + "/" + GemData.MAX_LIVES).withStyle(ChatFormatting.GRAY)
+			Component.literal("Lives: " + lives + "/" + GemData.MAX_LIVES
+				+ (lives <= 0 ? " (dead: no powers)" : lives <= 2 ? " (cracked: no secondary)" : "")).withStyle(ChatFormatting.GRAY)
 				.withStyle(style -> style.withItalic(false))
 		));
+	}
+
+	private static String cooldownText(int effect, int cooldown) {
+		return cooldown + "s" + (effect > 0 ? " (after the " + effect + "s effect)" : "");
 	}
 
 	/** Effect that only lasts while it keeps being refreshed (for secondaries). Ends ~1 s after the gem leaves the off hand. */

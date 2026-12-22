@@ -45,6 +45,11 @@ public record GemData(String gem, int lives, long rerollAt) {
 		return lives <= 0;
 	}
 
+	/** 1-2 lives: primary and passive work, the secondary doesn't. */
+	public boolean isCracked() {
+		return lives > 0 && lives <= 2;
+	}
+
 	public GemData withGem(String newGem) {
 		return new GemData(newGem, lives, rerollAt);
 	}

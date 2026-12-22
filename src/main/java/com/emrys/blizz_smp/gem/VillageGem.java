@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  *   5 instead of 15, so 2.5-6.5 instead of 7.5-21.5) but the same knockback (vanilla's fixed 0.4 upward push).
  *   It follows the player, disappears after 15 s, and drops nothing if killed (no iron farming).
  *   Golems carry tag GOLEM_TAG and are removed on load if left over.
- * Secondary (off hand): Hero of the Village II.
+ * Passive (off hand): Hero of the Village II.
  */
 public class VillageGem extends Gem {
 	public static final String GOLEM_TAG = "blizz_smp_golem";
@@ -45,7 +45,7 @@ public class VillageGem extends Gem {
 
 	public VillageGem() {
 		// golem: up to 15 hits x 6.5 = 97.5 dmg = 48.75 hearts -> 73 s
-		super("village_gem", "Village Gem", ChatFormatting.GREEN, 0x40D040, GOLEM_SECONDS, 73);
+		super("village_gem", "Village Gem", ChatFormatting.GREEN, 0x40D040, GOLEM_SECONDS, 49);
 	}
 
 	public static void init() {
@@ -64,7 +64,7 @@ public class VillageGem extends Gem {
 	}
 
 	@Override
-	protected String secondaryDescription() {
+	protected String passiveDescription() {
 		return "Hero of the Village II";
 	}
 
@@ -142,7 +142,7 @@ public class VillageGem extends Gem {
 	}
 
 	@Override
-	protected void secondary(ServerPlayer player) {
+	protected void passive(ServerPlayer player) {
 		keepEffect(player, MobEffects.HERO_OF_THE_VILLAGE, 1);
 	}
 }

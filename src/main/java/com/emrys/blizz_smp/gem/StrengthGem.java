@@ -10,11 +10,11 @@ import net.minecraft.world.phys.Vec3;
  * Red gem.
  * Primary: super attack. The next hit (with any item) does double damage; the 60 s cooldown starts after that hit
  * (see SuperAttack and mixin/PlayerMixin).
- * Secondary (off hand): Strength II.
+ * Passive (off hand): Strength II.
  */
 public class StrengthGem extends Gem {
 	public StrengthGem() {
-		super("strength_gem", "Strength Gem", ChatFormatting.RED, 0xE02020, 0, 20); // super attack +27 damage (axe) = 13.5 hearts
+		super("strength_gem", "Strength Gem", ChatFormatting.RED, 0xE02020, 0, 14); // super attack +27 damage (axe) = 13.5 hearts
 	}
 
 	@Override
@@ -23,7 +23,7 @@ public class StrengthGem extends Gem {
 	}
 
 	@Override
-	protected String secondaryDescription() {
+	protected String passiveDescription() {
 		return "Strength II";
 	}
 
@@ -52,7 +52,7 @@ public class StrengthGem extends Gem {
 	}
 
 	@Override
-	protected void secondary(ServerPlayer player) {
+	protected void passive(ServerPlayer player) {
 		keepEffect(player, MobEffects.STRENGTH, 1);
 	}
 }

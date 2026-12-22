@@ -28,8 +28,22 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
+// The mod version in fabric.mod.json gets a fingerprint of the data files (damage types, tags, recipes), e.g.
+// 1.0.0+data.1a2b3c4d. Fabric tells joining players' games "you already have blizz_smp <version>'s data" when the
+// version matches, and then doesn't send it. A player with an OLD copy of the mod (same plain 1.0.0) then misses
+// new data and gets "Network Protocol Error". With the fingerprint an old copy doesn't match, so the server sends it.
+def dataFingerprint = {
+	def digest = java.security.MessageDigest.getInstance('SHA-1')
+	def dataDir = file('src/main/resources/data')
+	fileTree(dataDir).files.sort { it.path }.each { f ->
+		digest.update(dataDir.toPath().relativize(f.toPath()).toString().bytes)
+		digest.update(f.bytes)
+	}
+	digest.digest().collect { String.format('%02x', it) }.join().substring(0, 8)
+}
+
 processResources {
-	def version = project.version
+	def version = "${project.version}+data.${dataFingerprint()}"
 	inputs.property "version", version
 
 	filesMatching("fabric.mod.json") {

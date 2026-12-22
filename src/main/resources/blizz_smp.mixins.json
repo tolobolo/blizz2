@@ -10,6 +10,7 @@
 		"LargeFireballMixin",
 		"LivingEntityMixin",
 		"PlayerMixin",
+		"ServerGamePacketListenerImplMixin",
 		"ShulkerBoxSlotMixin",
 		"SlotMixin",
 		"ThrownEnderpearlMixin",

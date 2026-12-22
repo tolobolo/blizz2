@@ -30,13 +30,13 @@ import java.util.UUID;
 
 /**
  * Purple gem (was called the shadow gem before the black shadow gem was made).
- * Primary: first right-click: 5 arrows appear and circle around the player (display entities, show only).
- *   Every next right-click shoots one of them to where the player looks; the cooldown starts after the 5th.
+ * Primary: first left-click: 5 arrows appear and circle around the player (display entities, show only).
+ *   Every next left-click shoots one of them to where the player looks; the cooldown starts after the 5th.
  *   The arrows stay until shot (lost if the gem changes, dies, or the player logs out / server restarts).
  *   Each does 6 damage (a full bow shot) that ignores armor and the hit-immunity time, so all 5 count
  *   (damage type blizz_smp:gem_arrow from the mod's data pack; hit handled in mixin/AbstractArrowMixin).
  *   The arrows can't be picked up.
- * Secondary (off hand): ender pearl master: your ender pearls don't hurt you (mixin/ThrownEnderpearlMixin)
+ * Passive (off hand): ender pearl master: your ender pearls don't hurt you (mixin/ThrownEnderpearlMixin)
  *   and their cooldown is half as long, 0.5 s instead of 1 s (mixin/UseCooldownMixin).
  */
 public class VoidGem extends Gem {
@@ -47,7 +47,7 @@ public class VoidGem extends Gem {
 	private static final double RANGE = 64.0;
 
 	public VoidGem() {
-		super("void_gem", "Void Gem", ChatFormatting.DARK_PURPLE, 0x9B30FF, 0, 23); // 5 arrows x 6 = 30 dmg through armor = 15 hearts
+		super("void_gem", "Void Gem", ChatFormatting.DARK_PURPLE, 0x9B30FF, 0, 15); // 5 arrows x 6 = 30 dmg through armor = 15 hearts
 	}
 
 	@Override
@@ -56,7 +56,7 @@ public class VoidGem extends Gem {
 	}
 
 	@Override
-	protected String secondaryDescription() {
+	protected String passiveDescription() {
 		return "Ender pearls don't hurt you, half pearl cooldown";
 	}
 
@@ -74,7 +74,7 @@ public class VoidGem extends Gem {
 			LOADED.put(player.getUUID(), loaded);
 			player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
 				SoundEvents.CROSSBOW_LOADING_END.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
-			player.sendSystemMessage(Component.literal("5 arrows ready - right-click to shoot one").withStyle(ChatFormatting.DARK_PURPLE), true);
+			player.sendSystemMessage(Component.literal("5 arrows ready - left-click to shoot one").withStyle(ChatFormatting.DARK_PURPLE), true);
 			return false;
 		}
 		Display.ItemDisplay next = loaded.removeLast();
@@ -146,7 +146,7 @@ public class VoidGem extends Gem {
 	}
 
 	@Override
-	protected void secondary(ServerPlayer player) {
-		// nothing to do every tick: the mixins check secondaryActive when a pearl is thrown / lands
+	protected void passive(ServerPlayer player) {
+		// nothing to do every tick: the mixins check passiveActive when a pearl is thrown / lands
 	}
 }

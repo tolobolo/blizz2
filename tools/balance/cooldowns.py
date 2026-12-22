@@ -31,15 +31,38 @@ lost_up = (n_peak - h_peak) * n_j
 print(f"  lost height: {n_peak - h_peak:.2f} per jump x {n_j} jumps = {lost_up:.1f} blocks of climbing")
 gravity_blocks = abs(h_x - n_x)
 
-# ---------- Speed gem: Haste V on a netherite axe for 10 s ----------
+# Tapping jump: vanilla's 10-tick jump delay only applies while jump is HELD, so tapping jumps on every landing.
+# With 4x gravity you land after ~3 ticks and get the sprint-jump boost (+0.2) far more often: faster than normal.
+# Slowness doesn't fix it (the boost ignores speed); jump strength 0 while heavy does.
+def tap_run(g, jump=0.42, speed=0.1, ticks=300):
+    x = y = vx = vy = 0.0
+    ground = True
+    for _ in range(ticks):
+        if ground and jump > 1e-5:
+            vy = jump; vx += 0.2; ground = False
+        vx += speed * 1.3 if ground else 0.026
+        x += vx; y += vy
+        if y <= 0 and not ground:
+            y, vy, ground = 0.0, 0.0, True
+        if not ground:
+            vy = (vy - g) * 0.98
+        vx *= 0.546 if ground else 0.91
+    return x / ticks * 20
+print("  tap-jumping speed: normal %.1f, 4x gravity %.1f, 4x + Slowness IV %.1f, 4x + no jump %.1f blocks/s"
+      % (tap_run(0.08), tap_run(0.32), tap_run(0.32, speed=0.04), tap_run(0.32, jump=0)))
+gravity_blocks = (tap_run(0.08) - tap_run(0.32, jump=0)) * 15 + n_peak * n_j   # forward lost + all climbing lost
+print(f"  with no jumping: loses {gravity_blocks:.0f} blocks of movement in 15 s")
+
+# ---------- Speed gem: Haste V on a netherite axe for 15 s ----------
 axe = 10.0            # netherite axe 1 + 4 + 5
 sharp5 = 3.0
 hit = axe * 1.5 + sharp5          # crit + sharpness V
 normal_rate, haste_rate = 1.0, 1.0 * 1.5   # attacks per second; haste V = +50 % attack speed
-extra_hits = (haste_rate - normal_rate) * 10
-print(f"\nSPEED GEM: Haste V with a netherite axe for 10 s")
+HASTE_SECONDS = 15
+extra_hits = (haste_rate - normal_rate) * HASTE_SECONDS
+print(f"\nSPEED GEM: Haste V with a netherite axe for {HASTE_SECONDS} s")
 print(f"  axe attack speed {normal_rate}/s -> {haste_rate}/s (netherite sword is 1.6/s)")
-print(f"  best hit {hit:.0f} (crit + Sharpness V); {extra_hits:.0f} extra hits in 10 s = +{extra_hits*hit:.0f} damage")
+print(f"  best hit {hit:.0f} (crit + Sharpness V); {extra_hits:.0f} extra hits in {HASTE_SECONDS} s = +{extra_hits*hit:.0f} damage")
 speed_dmg = extra_hits * hit
 
 # ---------- Strength gem with an axe instead of a sword ----------
@@ -49,15 +72,30 @@ print(f"\nSUPER ATTACK extra damage: sword +{sword_hit:.0f}, axe +{axe_hit:.0f} 
 
 # ---------- Dash ----------
 dash_blocks = 17.6
+
+# ---------- Buff dash hit: spear formula at the dash speed ----------
+# Netherite spear: damage = 1 (player base) + floor(relative speed in blocks/s * 1.2), needs >= 4.6 blocks/s.
+# Dash: 2.0 blocks/tick = 40 blocks/s, air drag 0.91 per tick. Capped so a dash can't one-shot.
+DASH_HIT_CAP = 20
+print("\nBUFF DASH HIT (target standing still, netherite spear formula, cap %d):" % DASH_HIT_CAP)
+v, dist = 2.0, 0.0
+for tick in range(15):
+    bps = v * 20
+    raw = 1 + math.floor(bps * 1.2) if bps >= 4.6 else 0
+    print(f"  tick {tick:2}: {dist:5.1f} blocks out, {bps:4.1f} blocks/s -> spear {raw:3} dmg, gem {min(raw, DASH_HIT_CAP):2}")
+    dist += v
+    v *= 0.91
+dash_hit_dmg = DASH_HIT_CAP
 fire_dmg = 162
 
-print("\nCOOLDOWNS: 1.5 s per heart (2 damage), 0.75 s per block")
+SEC_PER_HEART, SEC_PER_BLOCK = 1.0, 0.5
+print(f"\nCOOLDOWNS: {SEC_PER_HEART} s per heart (2 damage), {SEC_PER_BLOCK} s per block")
 rows = [
-    ("Strength (super attack, axe)", axe_hit / 2 * 1.5, "damage"),
-    ("Speed (Haste V axe, 10 s)", speed_dmg / 2 * 1.5, "damage"),
-    ("Fire (fireball)", fire_dmg / 2 * 1.5, "damage"),
-    ("Buff (dash)", dash_blocks * 0.75, "movement"),
-    ("Gravity (4x, 15 s)", gravity_blocks * 0.75, "movement"),
+    ("Strength (super attack, axe)", axe_hit / 2 * SEC_PER_HEART, "damage"),
+    ("Speed (Haste V axe, 15 s)", speed_dmg / 2 * SEC_PER_HEART, "damage"),
+    ("Fire (fireball)", fire_dmg / 2 * SEC_PER_HEART, "damage"),
+    ("Buff (dash + hit)", dash_blocks * SEC_PER_BLOCK + dash_hit_dmg / 2 * SEC_PER_HEART, "movement + damage"),
+    ("Gravity (4x, 15 s)", gravity_blocks * SEC_PER_BLOCK, "movement"),
 ]
 for name, cd, kind in rows:
     print(f"  {name:30} {cd:6.1f} s   ({kind})")

@@ -5,17 +5,17 @@ players join with a normal (unmodded) Minecraft. See [CLAUDE.md](CLAUDE.md) for 
 
 ## Resource pack
 
-Players without the mod need the resource pack to see the gem, heart and gem cycler textures
+Players without the mod need the resource pack to see the gem and book textures
 (without it they see echo shards with the right names).
 
 - Download: [blizz_smp-resourcepack.zip](resourcepack/blizz_smp-resourcepack.zip)
-- SHA-1: `92ddbb2b2e74ddf273b4d3ec84cfb639b789e092`
+- SHA-1: `eaae535b5c04d48dd163867f65e5d8226beeaa8c`
 
 To make the server ask every player to install it, put this in `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/tolobolo/blizz2/gems/resourcepack/blizz_smp-resourcepack.zip
-resource-pack-sha1=92ddbb2b2e74ddf273b4d3ec84cfb639b789e092
+resource-pack-sha1=eaae535b5c04d48dd163867f65e5d8226beeaa8c
 ```
 
 (Change `gems` to `main` in the URL once the gems branch is merged.)

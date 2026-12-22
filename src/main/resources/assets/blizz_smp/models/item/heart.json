@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "blizz_smp:item/heart"
+    "layer0": "blizz_smp:item/book_of_creation"
   }
 }

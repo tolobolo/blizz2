@@ -3,6 +3,7 @@ package com.emrys.blizz_smp.gem;
 import com.emrys.blizz_smp.BlizzSmp;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
@@ -26,9 +27,12 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Gray gem.
- * Primary: aim at another player or mob (up to 20 blocks, not through walls): it gets 4x gravity for 15 s.
- *   Missing does nothing and starts no cooldown.
- * Secondary (off hand): +0.2 knockback resistance = half of a full netherite set (4 x 0.1),
+ * Primary: aim at another player or mob (up to 20 blocks, not through walls): it gets 4x gravity for 15 s and
+ *   can't jump. Missing does nothing and starts no cooldown. (No jumping because 4x gravity alone made players
+ *   FASTER: they land after ~3 ticks, and tapping jump gives the sprint-jump boost on every landing: 8.5 blocks/s
+ *   instead of 7.1. Slowness doesn't help, the boost isn't affected by it. See tools/balance/cooldowns.py.)
+ * Secondary (shift + right-click): no knockback at all (also from explosions) for 10 s.
+ * Passive (off hand): +0.2 knockback resistance = half of a full netherite set (4 x 0.1),
  *   so diamond armor + this gem is halfway between diamond and netherite.
  */
 public class GravityGem extends Gem {
@@ -40,20 +44,65 @@ public class GravityGem extends Gem {
 	private static final Identifier KNOCKBACK_ID = BlizzSmp.id("gravity_gem_knockback");
 	private static final AttributeModifier KNOCKBACK = new AttributeModifier(KNOCKBACK_ID, 0.2, AttributeModifier.Operation.ADD_VALUE);
 
+	private static final Identifier NO_JUMP_ID = BlizzSmp.id("gravity_gem_no_jump");
+	/** -100% of total = jump strength 0 (vanilla then doesn't jump at all, so no sprint-jump boost either). */
+	private static final AttributeModifier NO_JUMP = new AttributeModifier(NO_JUMP_ID, -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+	private static final int STEADY_TICKS = 10 * 20;
+	private static final Identifier STEADY_ID = BlizzSmp.id("gravity_gem_steady");
+	private static final AttributeModifier STEADY = new AttributeModifier(STEADY_ID, 1.0, AttributeModifier.Operation.ADD_VALUE);
+	/** Players with the secondary (no knockback) -> server tick when it ends. In memory. */
+	private static final Map<UUID, Long> STEADY_UNTIL = new HashMap<>();
+
 	/** Entities with heavy gravity -> server tick when it ends. In memory; the modifier isn't saved either. */
 	private static final Map<UUID, Long> HEAVY_UNTIL = new HashMap<>();
 
 	public GravityGem() {
-		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 0x707070, 15, 21); // target loses 27.5 blocks of movement in 15 s
+		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 0x707070, 15, 27); // target loses ~53 blocks of movement in 15 s (no jumping; tools/balance/cooldowns.py)
 	}
 
 	@Override
 	protected String primaryDescription() {
-		return "4x gravity on the player or mob you aim at, for 15s";
+		return "4x gravity and no jumping on the player or mob you aim at, for 15s";
+	}
+
+	@Override
+	protected boolean hasSecondary() {
+		return true;
 	}
 
 	@Override
 	protected String secondaryDescription() {
+		return "No knockback for 10s";
+	}
+
+	@Override
+	protected int secondaryEffectSeconds() {
+		return STEADY_TICKS / 20;
+	}
+
+	@Override
+	protected int secondaryCooldownSeconds() {
+		return 20; // picked by hand
+	}
+
+	@Override
+	protected boolean secondary(ServerPlayer player) {
+		for (var attribute : List.of(Attributes.KNOCKBACK_RESISTANCE, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE)) {
+			AttributeInstance instance = player.getAttribute(attribute);
+			if (instance != null) {
+				instance.removeModifier(STEADY_ID);
+				instance.addTransientModifier(STEADY);
+			}
+		}
+		STEADY_UNTIL.put(player.getUUID(), (long) player.level().getServer().getTickCount() + STEADY_TICKS);
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+			SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.4F, 1.4F);
+		player.sendSystemMessage(Component.literal("Nothing can push you for 10s").withStyle(ChatFormatting.GRAY), true);
+		return true;
+	}
+
+	@Override
+	protected String passiveDescription() {
 		return "Less knockback";
 	}
 
@@ -70,6 +119,11 @@ public class GravityGem extends Gem {
 		}
 		gravity.removeModifier(HEAVY_ID);
 		gravity.addTransientModifier(HEAVY);
+		AttributeInstance jump = target.getAttribute(Attributes.JUMP_STRENGTH);
+		if (jump != null) {
+			jump.removeModifier(NO_JUMP_ID);
+			jump.addTransientModifier(NO_JUMP);
+		}
 		HEAVY_UNTIL.put(target.getUUID(), (long) player.level().getServer().getTickCount() + HEAVY_TICKS);
 		player.level().playSound(null, target.getX(), target.getY(), target.getZ(),
 			SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 0.6F);
@@ -80,7 +134,7 @@ public class GravityGem extends Gem {
 	}
 
 	/** The living entity the player is looking at, or null. Blocks stop the aim. Never the player himself. */
-	private static @Nullable LivingEntity findTarget(ServerPlayer player) {
+	static @Nullable LivingEntity findTarget(ServerPlayer player) {
 		Vec3 from = player.getEyePosition();
 		Vec3 to = from.add(player.getLookAngle().scale(RANGE));
 		Vec3 blockHit = player.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
@@ -92,7 +146,7 @@ public class GravityGem extends Gem {
 	}
 
 	@Override
-	protected void secondary(ServerPlayer player) {
+	protected void passive(ServerPlayer player) {
 		AttributeInstance knockback = player.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
 		if (knockback != null && !knockback.hasModifier(KNOCKBACK_ID)) {
 			knockback.addTransientModifier(KNOCKBACK);
@@ -100,7 +154,7 @@ public class GravityGem extends Gem {
 	}
 
 	@Override
-	protected void secondaryEnd(ServerPlayer player) {
+	protected void passiveEnd(ServerPlayer player) {
 		AttributeInstance knockback = player.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
 		if (knockback != null && knockback.hasModifier(KNOCKBACK_ID)) {
 			knockback.removeModifier(KNOCKBACK_ID);
@@ -120,10 +174,25 @@ public class GravityGem extends Gem {
 
 	/** Every server tick: take the heavy gravity off when its time is up. */
 	public static void tickHeavy(MinecraftServer server) {
+		long now = server.getTickCount();
+		STEADY_UNTIL.entrySet().removeIf(entry -> {
+			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+			if (player != null && now < entry.getValue()) {
+				return false;
+			}
+			if (player != null) {
+				for (var attribute : List.of(Attributes.KNOCKBACK_RESISTANCE, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE)) {
+					AttributeInstance instance = player.getAttribute(attribute);
+					if (instance != null) {
+						instance.removeModifier(STEADY_ID);
+					}
+				}
+			}
+			return true;
+		});
 		if (HEAVY_UNTIL.isEmpty()) {
 			return;
 		}
-		long now = server.getTickCount();
 		Iterator<Map.Entry<UUID, Long>> it = HEAVY_UNTIL.entrySet().iterator();
 		while (it.hasNext()) {
 			Map.Entry<UUID, Long> entry = it.next();
@@ -136,8 +205,13 @@ public class GravityGem extends Gem {
 			it.remove();
 			for (ServerLevel level : server.getAllLevels()) {
 				Entity entity = level.getEntity(entry.getKey());
-				if (entity instanceof LivingEntity living && living.getAttribute(Attributes.GRAVITY) != null) {
-					living.getAttribute(Attributes.GRAVITY).removeModifier(HEAVY_ID);
+				if (entity instanceof LivingEntity living) {
+					if (living.getAttribute(Attributes.GRAVITY) != null) {
+						living.getAttribute(Attributes.GRAVITY).removeModifier(HEAVY_ID);
+					}
+					if (living.getAttribute(Attributes.JUMP_STRENGTH) != null) {
+						living.getAttribute(Attributes.JUMP_STRENGTH).removeModifier(NO_JUMP_ID);
+					}
 				}
 			}
 		}

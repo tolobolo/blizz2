@@ -17,7 +17,7 @@ public final class Heart {
 
 	/** Same components as the recipe result in data/blizz_smp/recipe/heart.json. */
 	public static ItemStack create() {
-		ItemStack stack = CustomItems.create(ID, Component.literal("Heart").withStyle(s -> s.withColor(ChatFormatting.RED).withItalic(false)), 64);
+		ItemStack stack = CustomItems.create(ID, Component.literal("Book of Gem Regeneration").withStyle(s -> s.withColor(ChatFormatting.RED).withItalic(false)), 64);
 		CustomItems.setLore(stack, List.of(
 			Component.literal("Right-click: +1 life for your gem").withStyle(s -> s.withColor(ChatFormatting.GRAY).withItalic(false))));
 		return stack;

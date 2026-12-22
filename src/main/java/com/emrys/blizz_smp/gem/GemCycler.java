@@ -21,7 +21,7 @@ public final class GemCycler {
 
 	/** Same components as the recipe result in data/blizz_smp/recipe/gem_cycler.json. */
 	public static ItemStack create() {
-		ItemStack stack = CustomItems.create(ID, Component.literal("Gem Cycler").withStyle(s -> s.withColor(ChatFormatting.LIGHT_PURPLE).withItalic(false)), 64);
+		ItemStack stack = CustomItems.create(ID, Component.literal("Book of Randomness").withStyle(s -> s.withColor(ChatFormatting.LIGHT_PURPLE).withItalic(false)), 64);
 		CustomItems.setLore(stack, List.of(
 			Component.literal("Right-click: your gem becomes a random other gem after 30s").withStyle(s -> s.withColor(ChatFormatting.GRAY).withItalic(false))));
 		return stack;

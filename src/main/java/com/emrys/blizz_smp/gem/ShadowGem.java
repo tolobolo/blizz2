@@ -26,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
  *   items either (mixin/ClientboundSetEquipmentPacketMixin sends them empty slots); mobs barely notice you
  *   (mixin/LivingEntityMixin). Ends early only when you land a critical hit (mixin/PlayerMixin).
  *   The cooldown starts when it ends. In memory only (lost on logout/restart; the effect then shows armor again).
- * Secondary (off hand): Invisibility (armor and held items still show).
+ * Passive (off hand): Invisibility (armor and held items still show).
  */
 public class ShadowGem extends Gem {
 	private static final int SECONDS = 30;
@@ -37,7 +37,7 @@ public class ShadowGem extends Gem {
 	private static final Set<Integer> HIDDEN_IDS = new HashSet<>();
 
 	public ShadowGem() {
-		super("shadow_gem", "Shadow Gem", ChatFormatting.DARK_GRAY, 0x303030, SECONDS, 60); // no damage/movement: cooldown picked by hand
+		super("shadow_gem", "Shadow Gem", ChatFormatting.DARK_GRAY, 0x303030, SECONDS, 40); // no damage/movement: cooldown picked by hand
 	}
 
 	@Override
@@ -46,7 +46,7 @@ public class ShadowGem extends Gem {
 	}
 
 	@Override
-	protected String secondaryDescription() {
+	protected String passiveDescription() {
 		return "Invisibility";
 	}
 
@@ -109,7 +109,7 @@ public class ShadowGem extends Gem {
 		}
 	}
 
-	/** Ends the invisibility (the secondary gives it back next tick if the gem is in the off hand) and starts the cooldown. */
+	/** Ends the invisibility (the passive gives it back next tick if the gem is in the off hand) and starts the cooldown. */
 	private static void reveal(ServerPlayer player) {
 		player.removeEffect(MobEffects.INVISIBILITY);
 		sendEquipment(player);
@@ -131,7 +131,7 @@ public class ShadowGem extends Gem {
 	}
 
 	@Override
-	protected void secondary(ServerPlayer player) {
+	protected void passive(ServerPlayer player) {
 		keepEffect(player, MobEffects.INVISIBILITY, 0);
 	}
 }

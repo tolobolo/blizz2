@@ -1,6 +1,13 @@
 package com.emrys.blizz_smp.gem;
 
+import com.emrys.blizz_smp.BlizzSmp;
 import java.util.HashMap;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.LivingEntity;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
@@ -25,12 +32,16 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Orange gem.
- * Primary: right-click starts charging a fireball (15 s). When charged, right-click again fires it;
- *   then the 60 s cooldown starts. While charging (and until fired) a fire charge hovers over the player's head
+ * Primary: true fire: left-click sets the player/mob you aim at (20 blocks, not through walls, like the gravity
+ *   gem) on fire for 5 s: 1 damage every 0.5 s with damage type blizz_smp:true_fire, which goes through armor,
+ *   shields and hit-immunity and isn't stopped by Fire Resistance or water (tags in data/minecraft/tags/damage_type).
+ *   The target also burns normally (vanilla fire, for the look; water puts that part out). A miss does nothing.
+ * Secondary (shift + right-click): starts charging a fireball (15 s). When charged, shift + right-click again fires
+ *   it; then its cooldown starts. While charging (and until fired) a fire charge hovers over the player's head
  *   and grows; it is only a display entity (no collisions), the real fireball is made when firing.
  *   The fireball explodes like a fully charged TNT minecart (power 11.5, breaks blocks, no fire;
  *   mixin/LargeFireballMixin). Charge state is in memory only.
- * Secondary (off hand): Fire Resistance.
+ * Passive (off hand): Fire Resistance.
  */
 public class FireGem extends Gem {
 	/** Marks our fireballs (entity tags are saved with the entity). */
@@ -46,22 +57,92 @@ public class FireGem extends Gem {
 	/** Player -> the fire charge hovering over their head. */
 	private static final Map<UUID, Display.ItemDisplay> ORBS = new HashMap<>();
 
+	public static final ResourceKey<DamageType> TRUE_FIRE = ResourceKey.create(Registries.DAMAGE_TYPE, BlizzSmp.id("true_fire"));
+	private static final int BURN_TICKS = 5 * 20;
+	/** Target -> burn state. In memory only. */
+	private static final Map<UUID, Burn> BURNING = new HashMap<>();
+
+	private record Burn(LivingEntity target, UUID attacker, long endsAt) {
+	}
+
 	public FireGem() {
-		super("fire_gem", "Fire Gem", ChatFormatting.GOLD, 0xFF8C00, 0, 122); // fireball up to 162 damage = 81 hearts
+		// primary: 10 true fire damage + up to 5 normal fire damage = 7.5 hearts
+		super("fire_gem", "Fire Gem", ChatFormatting.GOLD, 0xFF8C00, BURN_TICKS / 20, 8);
 	}
 
 	@Override
 	protected String primaryDescription() {
-		return "Charge 15s, right-click again to shoot a huge fireball";
+		return "True fire on whoever you aim at: 5s, through armor";
+	}
+
+	@Override
+	protected boolean hasSecondary() {
+		return true;
 	}
 
 	@Override
 	protected String secondaryDescription() {
-		return "Fire Resistance";
+		return "Charge 15s, shift + right-click again to shoot a huge fireball";
+	}
+
+	@Override
+	protected int secondaryCooldownSeconds() {
+		return 81; // fireball up to 162 damage = 81 hearts
 	}
 
 	@Override
 	protected boolean primary(ServerPlayer player) {
+		LivingEntity target = GravityGem.findTarget(player);
+		if (target == null) {
+			player.sendSystemMessage(Component.literal("No one to burn.").withStyle(ChatFormatting.GRAY), true);
+			return false;
+		}
+		BURNING.put(target.getUUID(), new Burn(target, player.getUUID(), player.level().getServer().getTickCount() + BURN_TICKS));
+		target.igniteForSeconds(BURN_TICKS / 20.0F);
+		player.level().playSound(null, target.getX(), target.getY(), target.getZ(),
+			SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.0F, 1.0F);
+		return true;
+	}
+
+	/** Every server tick: true fire damage every 0.5 s, keep the target burning (look), orange glow. */
+	public static void tickBurning(MinecraftServer server) {
+		long now = server.getTickCount();
+		Iterator<Burn> it = BURNING.values().iterator();
+		while (it.hasNext()) {
+			Burn burn = it.next();
+			LivingEntity target = burn.target();
+			if (now >= burn.endsAt() || target.isRemoved() || !target.isAlive()) {
+				it.remove();
+				continue;
+			}
+			if (!(target.level() instanceof ServerLevel level)) {
+				continue;
+			}
+			if ((burn.endsAt() - now) % 10 == 0) {
+				ServerPlayer attacker = server.getPlayerList().getPlayer(burn.attacker());
+				DamageSource source = new DamageSource(
+					level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(TRUE_FIRE), null, attacker);
+				target.hurtServer(level, source, 1.0F);
+			}
+			if (target.getRemainingFireTicks() < 20 && !target.isInWaterOrRain()) {
+				target.setRemainingFireTicks(20);
+			}
+			if (now % 4 == 0) {
+				Vec3 middle = target.position().add(0, target.getBbHeight() / 2, 0);
+				Gems.FIRE_GEM.colorParticles(level, middle, 2, 0.3, target.getBbHeight() / 3);
+				GemParticles.send(level, ParticleTypes.WAX_ON, middle.x, middle.y, middle.z, 1, 0.3, target.getBbHeight() / 3, 0.3, 0.0);
+			}
+		}
+	}
+
+	@Override
+	protected String passiveDescription() {
+		return "Fire Resistance";
+	}
+
+	/** Fireball: first call starts charging, a call when charged fires (true = start the secondary cooldown). */
+	@Override
+	protected boolean secondary(ServerPlayer player) {
 		long now = player.level().getServer().getTickCount();
 		Long readyAt = CHARGING.get(player.getUUID());
 		if (readyAt == null) {
@@ -111,7 +192,7 @@ public class FireGem extends Gem {
 			updateOrb(player, 1.0F - Math.max(0, left) / (float) CHARGE_TICKS);
 			showFlames(player, left <= 0, now);
 			if (left == 0) {
-				player.sendSystemMessage(Component.literal("Fireball charged! Right-click the gem to fire.")
+				player.sendSystemMessage(Component.literal("Fireball charged! Shift + right-click to fire.")
 					.withStyle(ChatFormatting.GOLD), true);
 				player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.7F, 1.0F);
@@ -177,7 +258,7 @@ public class FireGem extends Gem {
 	}
 
 	@Override
-	protected void secondary(ServerPlayer player) {
+	protected void passive(ServerPlayer player) {
 		keepEffect(player, MobEffects.FIRE_RESISTANCE, 0);
 	}
 }

@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
@@ -24,7 +25,7 @@ import net.minecraft.world.item.ItemStack;
  *   and the tick check gives it back to its owner.
  * - Chests and other containers refuse gems (SlotMixin), shulker boxes and bundles too
  *   (ShulkerBoxSlotMixin, BundleContentsMixin).
- * - Every tick it also runs each gem's off-hand secondary and keeps the gem's tooltip/texture up to date.
+ * - Every tick it also runs each gem's off-hand passive and keeps the gem's tooltip/texture up to date.
  */
 public final class GemKeeper {
 	private record SavedGem(int slot, ItemStack stack) {
@@ -43,7 +44,7 @@ public final class GemKeeper {
 				GemCycler.tickReroll(player, now);
 				enforce(player);
 				for (Gem gem : Gems.ALL) {
-					gem.tickSecondary(player);
+					gem.tickPassive(player);
 					gem.tickReady(player, server.getTickCount());
 				}
 				Gem own = Gems.gemOf(player);
@@ -53,10 +54,13 @@ public final class GemKeeper {
 			}
 			GravityGem.tickHeavy(server);
 			FireGem.tickCharge(server);
+			FireGem.tickBurning(server);
 			VoidGem.tickArrows(server);
+			BuffGem.tickWebs(server);
 			ShadowGem.tickHidden(server);
 			VillageGem.tickGolems(server);
 		});
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> BuffGem.removeAllWebs());
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
 			if (entity instanceof ItemEntity item && Gems.isGem(item.getItem())) {
 				entity.discard();
@@ -131,7 +135,9 @@ public final class GemKeeper {
 				}
 			}
 		}
-		if (gem != null && !found) {
+		// Creative: the creative inventory screen keeps the item on the cursor on the CLIENT and the server isn't told,
+		// so a gem being moved looks missing. Giving a new one there made copies; it comes back outside creative.
+		if (gem != null && !found && !player.isCreative()) {
 			give(player, newGem(player, gem));
 		}
 	}

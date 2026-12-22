@@ -3,6 +3,7 @@ package com.emrys.blizz_smp;
 import com.emrys.blizz_smp.gem.GemCommand;
 import com.emrys.blizz_smp.gem.GemData;
 import com.emrys.blizz_smp.gem.GemKeeper;
+import com.emrys.blizz_smp.gem.Lives;
 import com.emrys.blizz_smp.gem.CustomItemEvents;
 import net.fabricmc.api.ModInitializer;
 
@@ -20,6 +21,7 @@ public class BlizzSmp implements ModInitializer {
 		GemData.init();
 		CustomItemEvents.init();
 		GemKeeper.init();
+		Lives.init();
 		GemCommand.init();
 		LOGGER.info("Blizz SMP loaded.");
 	}

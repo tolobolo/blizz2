@@ -6,25 +6,25 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.core.particles.ParticleTypes;
 
-/** Yellow gem. Primary: Haste V for 10 s. Secondary (off hand): Speed I. */
+/** Yellow gem. Primary: Haste V for 15 s. Passive (off hand): Speed I. */
 public class SpeedGem extends Gem {
 	public SpeedGem() {
-		super("speed_gem", "Speed Gem", ChatFormatting.YELLOW, 0xF5D020, 10, 68); // Haste V axe: +90 damage in 10 s = 45 hearts
+		super("speed_gem", "Speed Gem", ChatFormatting.YELLOW, 0xF5D020, 15, 68); // Haste V axe: +135 damage in 15 s = 67.5 hearts
 	}
 
 	@Override
 	protected String primaryDescription() {
-		return "Haste V for 10s";
+		return "Haste V for 15s";
 	}
 
 	@Override
-	protected String secondaryDescription() {
+	protected String passiveDescription() {
 		return "Speed I";
 	}
 
 	@Override
 	protected boolean primary(ServerPlayer player) {
-		giveEffect(player, MobEffects.HASTE, 10, 4);
+		giveEffect(player, MobEffects.HASTE, 15, 4);
 		return true;
 	}
 
@@ -40,7 +40,7 @@ public class SpeedGem extends Gem {
 	}
 
 	@Override
-	protected void secondary(ServerPlayer player) {
+	protected void passive(ServerPlayer player) {
 		keepEffect(player, MobEffects.SPEED, 0);
 	}
 }
