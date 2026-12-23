@@ -69,6 +69,14 @@ public abstract class Gem {
 	 */
 	protected abstract boolean primary(ServerPlayer player);
 
+	/**
+	 * Runs on every left-click before the primary, even while the primary is on cooldown. Return true if the click
+	 * was used up (then the primary doesn't run). Void gem: throws a dagger its secondary summoned.
+	 */
+	protected boolean leftClickFirst(ServerPlayer player) {
+		return false;
+	}
+
 	/** False for a gem whose primary isn't made yet: left-click does nothing, the tooltip says "none yet". */
 	protected boolean hasPrimary() {
 		return true;
@@ -149,6 +157,9 @@ public abstract class Gem {
 
 	/** Left-click with this gem in the main hand (from mixin/ServerGamePacketListenerImplMixin): the primary. */
 	public void attack(ServerPlayer player, ItemStack stack) {
+		if (leftClickFirst(player)) {
+			return;
+		}
 		if (!hasPrimary() || player.getCooldowns().isOnCooldown(stack)) {
 			return;
 		}
@@ -196,9 +207,12 @@ public abstract class Gem {
 	/** Server tick when each player's secondary cooldown ends. */
 	private final Map<UUID, Long> secondaryReadyAt = new HashMap<>();
 
-	/** Starts the secondary cooldown now, for a secondary that returned false and finishes later (strength's hit). */
+	/**
+	 * Starts the secondary cooldown now, for a secondary that returned false and ends later (strength's hit, shadow's
+	 * invisibility). Its effect is over by then, so only secondaryCooldownSeconds is counted.
+	 */
 	public void startSecondaryCooldown(ServerPlayer player) {
-		int ticks = (secondaryEffectSeconds() + secondaryCooldownSeconds()) * 20;
+		int ticks = secondaryCooldownSeconds() * 20;
 		secondaryReadyAt.put(player.getUUID(), (long) player.level().getServer().getTickCount() + ticks);
 	}
 

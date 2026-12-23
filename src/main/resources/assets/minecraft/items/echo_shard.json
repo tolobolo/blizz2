@@ -229,6 +229,118 @@
         }
       },
       {
+        "when": "vampire_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/vampire_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/vampire_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/vampire_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "turtle_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/turtle_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/turtle_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/turtle_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "heart_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/heart_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/heart_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/heart_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "archer_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/archer_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/archer_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/archer_gem_alive"
+          }
+        }
+      },
+      {
         "when": "heart",
         "model": {
           "type": "minecraft:model",

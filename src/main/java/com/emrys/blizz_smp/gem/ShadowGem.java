@@ -19,10 +19,15 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Black gem.
- * Primary: 30 s of true invisibility: Invisibility (no particles) and other players don't see your armor or held
+ * Primary: blinds the player or mob you hit (left-click within reach) for 10 s. A miss does nothing.
+ * Secondary (shift + right-click; was the primary until 2026-12-23): 30 s of true invisibility: Invisibility (no particles) and other players don't see your armor or held
  *   items either (mixin/ClientboundSetEquipmentPacketMixin sends them empty slots); mobs barely notice you
  *   (mixin/LivingEntityMixin). Ends early only when you land a critical hit (mixin/PlayerMixin).
  *   The cooldown starts when it ends. In memory only (lost on logout/restart; the effect then shows armor again).
@@ -30,6 +35,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public class ShadowGem extends Gem {
 	private static final int SECONDS = 30;
+	private static final int BLIND_SECONDS = 10;
 
 	/** Player -> server tick when the true invisibility ends. */
 	private static final Map<UUID, Long> HIDDEN = new HashMap<>();
@@ -37,12 +43,47 @@ public class ShadowGem extends Gem {
 	private static final Set<Integer> HIDDEN_IDS = new HashSet<>();
 
 	public ShadowGem() {
-		super("shadow_gem", "Shadow Gem", ChatFormatting.DARK_GRAY, 0x303030, SECONDS, 40); // no damage/movement: cooldown picked by hand
+		super("shadow_gem", "Shadow Gem", ChatFormatting.DARK_GRAY, 0x303030, BLIND_SECONDS, 20); // no damage/movement: cooldown picked by hand
 	}
 
 	@Override
 	protected String primaryDescription() {
+		return "Blind the player or mob you hit for 10s";
+	}
+
+	@Override
+	protected boolean primary(ServerPlayer player) {
+		LivingEntity target = GravityGem.findTarget(player, player.entityInteractionRange());
+		if (target == null) {
+			return false; // a miss costs nothing
+		}
+		target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLIND_SECONDS * 20, 0), player);
+		Vec3 eyes = target.getEyePosition();
+		colorParticles(player.level(), eyes, 15, 0.3, 0.2);
+		GemParticles.send(player.level(), ParticleTypes.WITCH, eyes.x, eyes.y, eyes.z, 6, 0.3, 0.2, 0.3, 0.0);
+		player.level().playSound(null, target.getX(), target.getY(), target.getZ(),
+			SoundEvents.ILLUSIONER_PREPARE_BLINDNESS, SoundSource.PLAYERS, 0.8F, 1.2F);
+		return true;
+	}
+
+	@Override
+	protected boolean hasSecondary() {
+		return true;
+	}
+
+	@Override
+	protected String secondaryDescription() {
 		return "True invisibility for 30s (armor and items hidden too), ends when you crit";
+	}
+
+	@Override
+	protected int secondaryEffectSeconds() {
+		return SECONDS;
+	}
+
+	@Override
+	protected int secondaryCooldownSeconds() {
+		return 40; // picked by hand
 	}
 
 	@Override
@@ -56,7 +97,7 @@ public class ShadowGem extends Gem {
 	}
 
 	@Override
-	protected boolean primary(ServerPlayer player) {
+	protected boolean secondary(ServerPlayer player) {
 		if (HIDDEN.containsKey(player.getUUID())) {
 			return false; // already on
 		}
@@ -113,7 +154,7 @@ public class ShadowGem extends Gem {
 	private static void reveal(ServerPlayer player) {
 		player.removeEffect(MobEffects.INVISIBILITY);
 		sendEquipment(player);
-		Gems.SHADOW_GEM.startCooldown(player);
+		Gems.SHADOW_GEM.startSecondaryCooldown(player);
 	}
 
 	/** Sends the player's armor and held items to everyone who sees them (blank while hidden, via the packet mixin). */

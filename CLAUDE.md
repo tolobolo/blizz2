@@ -79,7 +79,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     left-click press (air, mob or block, after the attack/start-mining packet), never for right-click.
   - **Secondary**: SHIFT + right-click with the gem in the main hand (`Gem.use`, UseItemCallback; returns CONSUME =
     no arm swing). Own cooldown (`secondaryEffectSeconds` + `secondaryCooldownSeconds`, in memory, action bar only).
-    Optional: strength, buff, gravity, fire and void have one; the others say "none yet" (user: add them when ideas come).
+    Optional: all but speed have one; the others say "none yet" (user: add them when ideas come).
     The primary can be missing too (`hasPrimary` false; no gem uses that now): left-click does nothing, tooltip "none yet".
     Plain right-click does nothing.
   - **Passive** (was called "secondary" before): ONLY active while the gem is in the off hand.
@@ -99,8 +99,10 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   Recipe (`data/blizz_smp/recipe/gem_cycler.json`, picture `art/gem_cycler_recipe.png`):
   diamond, trial key, diamond / trial key, nether star, trial key / netherite scrap, trial key, netherite scrap.
 - Gems (cooldowns: see "Cooldowns" below):
-  - Strength gem (red): primary = Weakness II (-8 attack damage) for 15 s on the player/mob aimed at (20 blocks,
-    not through walls, `GravityGem.findTarget`; a miss does nothing). Secondary (was the primary until 2026-12-23) =
+  - Strength gem (red): primary = push the player/mob aimed at (3 blocks, not through walls,
+    `GravityGem.findTarget`; a miss does nothing) away from you like a Knockback III hit: `LivingEntity.knockback`
+    power 1.5 (~11.5 blocks; knockback resistance counts, so the gravity secondary blocks it), `syncVelocity` for
+    player targets. (Was Weakness II for 15 s for a moment on 2026-12-23: 90 s cooldown, the user swapped it.) Secondary (was the primary until 2026-12-23) =
     super attack: shift + right-click charges it, the next melee hit with any item does double damage (main target
     only, not the sweep); the secondary cooldown starts after that hit (`Gem.startSecondaryCooldown`); the charge is
     lost if the gem is cracked/dead. Passive Strength II.
@@ -116,14 +118,15 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     so unmodded clients can use it; velocity set server-side with `syncVelocity`, so it lags by the ping), strength 0.75
     (straight up ~3.5 blocks; a normal jump is 0.42 = 1.25) tilted forward: 40 % of the energy forward where you look,
     60 % up (0.47 / 0.58 per tick: ~2.2 blocks up, ~4 forward). Once every 5 s. The 5 s countdown runs wherever the gem is; the jump only works with the gem in the off hand.
-  - Gravity gem (gray): primary = aim at another player/mob within 20 blocks (not through walls): 4x gravity
-    AND jump strength 0 for 15 s (transient attribute modifiers, in memory). A miss does nothing and starts no
+  - Gravity gem (gray): primary = aim at another player/mob within 3 blocks (not through walls; was 20, the user found that too much): 4x gravity
+    AND jump strength 0 AND Slowness IV for 15 s (transient attribute modifiers, in memory; Slowness added later
+    on the user's wish). A miss does nothing and starts no
     cooldown. No jumping because 4x gravity alone made targets FASTER (tap-jumping: vanilla's 10-tick jump delay
     only applies while jump is held, they land after ~3 ticks and get the +0.2 sprint-jump boost each time: 8.5
     blocks/s vs 7.1 normal); Slowness doesn't fix that (the user's first idea), no jumping does (5.7 blocks/s).
     Secondary = no knockback (knockback + explosion knockback resistance +1) for 10 s, + 20 s cooldown (by hand).
     Passive +0.2 knockback resistance = half a full netherite set (netherite 0.1/piece, diamond 0).
-  - Fire gem (orange, = gem.png's own colour): primary = true fire: the player/mob aimed at (20 blocks, not through
+  - Fire gem (orange, = gem.png's own colour): primary = true fire: the player/mob aimed at (3 blocks, not through
     walls, `GravityGem.findTarget`; a miss does nothing) burns 5 s: 1 damage every 0.5 s with damage type
     `blizz_smp:true_fire` (tagged bypasses_armor + bypasses_cooldown + bypasses_shield, NOT is_fire, so Fire
     Resistance and water don't stop it; death message like burning), plus normal vanilla fire for the look
@@ -134,11 +137,15 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     `blizz_smp_fire_orb` and removed on load if left over. Explosion power 11.5 = fully charged TNT minecart
     (4 + 1.5 * 5), breaks blocks like TNT, no fire (`mixin/LargeFireballMixin`; our fireballs carry the entity tag
     `blizz_smp_fire_gem`). Charge is lost if the gem changes or dies. Passive Fire Resistance.
-  - Void gem (purple, was the first "shadow gem"): primary = first left-click: 5 daggers appear and circle the player
-    (item displays, show only, via `Displays`); each next left-click throws one straight along the crosshair from
-    just in front of the eyes (it used to start at its circle spot, 1.3 blocks aside, and missed: the user found it hard to hit); cooldown starts after the 5th. Unthrown daggers stay until thrown (in memory; lost if the gem
+  - Void gem (purple, was the first "shadow gem"): primary = the player/mob aimed at (3 blocks) gets Levitation I +
+    Slowness X for 3 s (lifted ~2.8 blocks: under the 3 that hurt on landing; can't walk away, only fight back).
+    Secondary (was the primary until 2026-12-23) = shift + right-click: 5 daggers appear and circle the player
+    (item displays, show only, via `Displays`); each left-click then throws one (`Gem.leftClickFirst`, runs before
+    the primary and even while it's on cooldown) straight along the crosshair from
+    just in front of the eyes (it used to start at its circle spot, 1.3 blocks aside, and missed: the user found it hard to hit); secondary cooldown starts after the 5th. Unthrown daggers stay until thrown (in memory; lost if the gem
     changes/dies, logout, restart). 6 damage each with damage type `blizz_smp:gem_arrow` (old name kept; tagged
-    bypasses_armor + bypasses_cooldown, so armor and hit-immunity don't stop it; death message "was impaled by").
+    bypasses_armor + bypasses_cooldown + bypasses_shield, so armor, hit-immunity and shields don't stop it; death
+    message "was impaled by").
     Daggers point tip first (user's wish): circling ones where the player looks, thrown ones where they fly.
     `VoidDagger` = the look: two crossed item displays (upright + flat plane, like a vanilla arrow's two planes),
     billboard FIXED, entity yaw/pitch = direction, transformation turns the sprite's tip (texture up) to +Z.
@@ -148,23 +155,65 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     it can't point where it flies; at an arrow's speed it was also nearly invisible.)
     Dagger item = echo shard with custom_model_data ["void_dagger"] (`VoidDagger.dagger()`, show only, never given
     out; texture `void_daggers.png` by the user, tip at the top); model `void_dagger.json` sets "fixed" to no rotation.
-    Secondary = a free ender pearl (thrown like vanilla, tag `blizz_smp_gem_pearl` = no landing damage in
-    `ThrownEnderpearlMixin`), cooldown 27 s (pearl range 53.5 blocks x 0.5 s).
+    (The secondary was a free ender pearl for a while on 2026-12-23; removed.)
     Passive = ender pearl master: own pearls do no damage on landing (`mixin/ThrownEnderpearlMixin`) and the pearl
     cooldown is halved, 0.5 s (`mixin/UseCooldownMixin`; the server sends cooldowns to the client).
     (User first wanted "walk through leaves": impossible without the mod on the client, because each client
     computes its own collisions. Don't retry that.)
-  - Shadow gem (black): primary = 30 s true invisibility: Invisibility without particles, AND other players get
+  - Shadow gem (black): primary = blindness 10 s on the player/mob you hit (crosshair within your reach,
+    `GravityGem.findTarget(player, entityInteractionRange)`; a miss does nothing), cooldown 20 s by hand.
+    Secondary (was the primary until 2026-12-23) = 30 s true invisibility: Invisibility without particles, AND other players get
     empty armor/hand slots (`mixin/ClientboundSetEquipmentPacketMixin` blanks equipment packets for hidden players'
     entity ids; real equipment is re-sent when it ends), mobs notice you like a naked invisible player
     (`mixin/LivingEntityMixin`). Ends only on a critical hit (`mixin/PlayerMixin`, attackVisualEffects) or after 30 s;
-    cooldown starts then. In memory only. No particles while hidden (on purpose). Passive Invisibility (armor shows).
-  - Village gem (green): primary = summon an iron golem for 15 s (tag `blizz_smp_golem`). It attacks whoever hit the
+    the secondary cooldown (40 s) starts then (`Gem.startSecondaryCooldown` counts only the cooldown). In memory only. No particles while hidden (on purpose). Passive Invisibility (armor shows).
+  - Village gem (green): primary = Regeneration III for 5 s (heals ~8; cooldown 4 s by the rule, healing counted
+    like damage; heart particles). Secondary (was the primary until 2026-12-23) = summon an iron golem for 15 s (tag `blizz_smp_golem`). It attacks whoever hit the
     player or whom the player hit (last 5 s), never the player, follows the player, then poofs. Attack damage 5
     instead of 15 (hits 2.5-6.5 instead of 7.5-21.5) but the same knockback (vanilla's fixed 0.4 upward push in
     `IronGolem.doHurtTarget`). Killing it drops nothing (Fabric ALLOW_DEATH -> discard).
     NOT player-created: `IronGolem.canAttack` refuses all players for player-created golems (bug: it only hit mobs).
-    Others who hit it get attacked too (vanilla HurtByTargetGoal); the owner as target is dropped every tick. Passive Hero of the Village II.
+    Others who hit it get attacked too (vanilla HurtByTargetGoal); the owner as target is dropped every tick.
+    Passive Hero of the Village II + 1 in 5 chance that eating/drinking (`mixin/ConsumableMixin`, Consumable.onConsume)
+    or throwing (`mixin/ItemConsumeMixin`: pearls, snowballs, eggs, splash potions, wind charges, xp bottles,
+    fireworks, ice balls) doesn't use the item up; NOT placing blocks (user's wish). The client already removed the
+    item itself, so `VillageGem` re-sends the inventory 5 ticks later (`sendAllDataToRemote`).
+  - Vampire gem (dark red, `recolor_gem.py vampire 350 1.0 0.6`): primary = vampire feast: the player/mob you hit
+    (crosshair within reach; a miss does nothing) takes 6 damage with damage type `blizz_smp:vampire_feast`
+    (bypasses_armor + bypasses_cooldown, so it also lands right after your normal hit; death message "using magic")
+    and you get Regeneration III for 4 s (= 6 heals at 12 ticks: the 3 hearts back). Secondary = bat form 5 s:
+    creative-style flight (`Abilities.mayfly/flying` + `onUpdateAbilities`, works on vanilla clients), invisible,
+    Speed II (doesn't change flight speed), a NoAI invulnerable bat (tag `blizz_smp_bat`) moved onto the player each
+    tick, max health cut to 6 (transient MAX_HEALTH modifier). Ends after 5 s / death / gem change, and on logout +
+    server stop (`ServerPlayConnectionEvents.DISCONNECT`, SERVER_STOPPING) so nobody keeps the flight; then Slow
+    Falling 5 s (falling with 3 hearts would kill). Passive = lifesteal 10 % of melee damage really dealt
+    (Fabric AFTER_DAMAGE, direct entity = the player). Math said 25 % (Strength II = +50 % damage = the same health
+    swing as 50 % lifesteal, halved for wasted healing); the user found 25 % too good (someone critting you with
+    Strength II must still win), so 10 %.
+  - Turtle gem (teal, `recolor_gem.py turtle 165 0.8 0.9`): primary = turtle master split: the player/mob aimed at
+    (3 blocks, `GravityGem.findTarget`; a miss does nothing) gets Slowness IV 5 s, you get Resistance III 5 s.
+    Secondary = shell 15 s: 3 shields circle you (item displays via `Displays`, billboard FIXED, facing outward;
+    `TurtleGem.tickShells`, removed on end/gem change/death/logout/server stop), Resistance I, and every melee
+    attacker (direct entity = causing entity; not projectiles, not when blocked by a shield) takes 4 damage back
+    (`minecraft:thorns` source, Fabric AFTER_DAMAGE; thorns damage itself never reflects, so two shells can't loop).
+    Passive +3 hearts (transient MAX_HEALTH +6, health clamped when it comes off), in the off hand OR the main hand
+    (`TurtleGem.passiveActive`; heart gem too: swapping to the main hand for an ability lost the hearts).
+  - Heart gem (pink, `recolor_gem.py heart 325 0.75 1.1`; gem id `heart_gem`, not the `heart` book): primary = steal
+    hearts: the player/mob aimed at (3 blocks) gets max health -4 for 15 s (transient modifier, health clamped;
+    `HeartGem.tickHearts`). Secondary = +5 hearts max health for 30 s, filled at once. Passive = +3 hearts exactly like the
+    turtle's (empty when they come, off hand OR main hand; the user first had them filled, then didn't want that).
+  - Archer gem (brown, `recolor_gem.py archer 25 0.6 0.6`): primary = arrow rain where you look (20 blocks: entity
+    via `GravityGem.findTarget(player, 20)`, else the block hit; the sky does nothing, no cooldown): 15 arrows over 2 s
+    in a 3-block circle from 12 blocks up (`ArcherGem.tickArcher`), owned by you, never hurt you (Fabric
+    ALLOW_DAMAGE), can't be picked up, tag `blizz_smp_rain`, removed 3 s after spawning / on server stop / on load.
+    Secondary = rapid fire 5 s (+20 s cooldown by hand): any bow tap is full power, a crossbow in a hand reloads itself
+    the tick after a shot (`mixin/CrossbowItemInvoker` -> `CrossbowItem.tryLoadProjectiles`, like a finished charge,
+    uses arrows). Passive = like Quick Charge I: crossbow charge -5 ticks (`mixin/CrossbowItemMixin` on
+    `getChargeDuration`, stacks with the enchantment) and bows 25 % faster (`mixin/BowItemMixin` wraps
+    `BowItem.getPowerForTime` in releaseUsing with pull time x 5/4: full power at 0.8 s; the server works out the
+    power from the use time). (The passive was 4x bow + crossbow self-reload for a moment: the user found it too
+    much.) Vanilla clients still animate the pull/charge at normal speed; the server decides the shot. Both bows and
+    crossbows on purpose (user: an ability for only one of them felt weird). Power shot = maybe later.
 - Particles: always through `GemParticles.send` (vanilla particle types only, so unmodded clients see them; no new
   particle types). It sets "override limiter" so they show even when a player has particles on Minimal/Decreased
   (plain `ServerLevel.sendParticles` is dropped by those settings), and only sends to players within 48 blocks. Only for PRIMARIES, never passives (user's choice: passives stay invisible), except
@@ -175,10 +224,10 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   textures: entity_effect (any colour, via `gem.colorParticles(...)`), witch, end_rod, wax_on, electric_spark,
   happy_villager, enchant, note, heart. Check a particle's textures in the client jar: assets/minecraft/particles/<name>.json.
   Each gem has a particle colour (`Gem` constructor):
-  strength: red swirls + witch sparks on the weakened target, red swirls at the hand while the super attack is charged; speed: yellow swirls + electric sparks during
+  strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls + electric sparks during
   Haste V; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
-  void: purple swirls + witch sparks at each circling dagger; shadow: none (it's invisibility); village: happy-villager sparkles + green swirls
+  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown swirls on the ground + end-rod sparks up where the rain starts; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
   Every gem: a puff of its colour when the cooldown is over ("ready", `Gem.tickReady`).
 - Cooldown text: while the primary/secondary (or a gem's extra timer from `extraTimers`, e.g. buff's double jump) is on
@@ -197,22 +246,32 @@ used, the item cooldown is set to effect + cooldown (`Gem(id, name, colour, part
 Numbers come from `tools/balance/` (vanilla physics/damage formulas; run with `python3 -I`):
 | Gem | Max power | Effect | Cooldown after |
 |---|---|---|---|
-| Strength | Weakness II 15 s: -12 per crit axe hit x 15 hits = 180 dmg prevented | 15 s | 90 s |
+| Strength | push (Knockback III, power 1.5): target flies ~11.5 blocks | - | 6 s |
 | Strength secondary | super attack +27 dmg (netherite axe, crit, Sharpness V, Strength II) | - (starts on the hit) | 14 s |
 | Speed | Haste V: axe 1.0 -> 1.5 attacks/s, +135 dmg in 15 s | 15 s | 68 s |
 | Buff | dash up to 17.6 blocks + dash hit up to 20 dmg | - | 19 s |
-| Gravity | target can't jump: loses ~53 blocks (forward + all climbing) in 15 s | 15 s | 27 s |
+| Gravity | no jumping + Slowness IV (2.3 blocks/s): loses ~104 blocks (forward + all climbing) in 15 s | 15 s | 52 s |
 | Fire | true fire 10 dmg through armor + up to 5 normal fire = 15 dmg | 5 s | 8 s |
 | Fire secondary | fireball up to 162 dmg | - (starts on firing; +15 s charge before) | 81 s |
-| Void | 5 daggers x 6 dmg through armor = 30 dmg | - (starts after the 5th dagger) | 15 s |
-| Void secondary | ender pearl: up to 53.5 blocks | - | 27 s |
-| Shadow | 30 s true invisibility (no damage/movement: picked by hand) | 30 s (or until a crit) | 40 s |
-| Village | golem: 15 hits x 6.5 = 97.5 dmg | 15 s | 49 s |
+| Void | levitate + Slowness X 3 s: target loses sprint-jumping 7.1 x 3 + 2.8 lifted = ~24 blocks | 3 s | 12 s |
+| Void secondary | 5 daggers x 6 dmg through armor = 30 dmg | - (starts after the 5th dagger) | 15 s |
+| Vampire | feast: 6 dmg through armor + 6 healing = 12 | 4 s (regeneration) | 6 s |
+| Vampire secondary | bat form: sprint-flying 21.6 blocks/s x 5 s = 108 blocks | 5 s | 54 s |
+| Shadow | blindness 10 s on whoever you hit (no damage/movement: picked by hand) | 10 s | 20 s |
+| Shadow secondary | 30 s true invisibility (picked by hand) | 30 s (or until a crit) | 40 s |
+| Turtle | Slowness IV 5 s on target (sprint 5.6 -> 2.2 blocks/s: 17 blocks) + Resistance III 5 s on you (saves 60 % of a sword crit 1.6/s: 72 dmg) | 5 s | 44 s |
+| Turtle secondary | shell: 24 sword hits x 4 thorns + Resistance I saves 72 = 168 dmg | 15 s | 84 s |
+| Heart | steal 2 max hearts for 15 s = 4 dmg | 15 s | 2 s |
+| Heart secondary | +5 full hearts for 30 s = 10 healing | 30 s | 5 s |
+| Archer | arrow rain: max 4 hits on one target (hit immunity) x 4 = 16 dmg | 2 s | 8 s |
+| Archer secondary | rapid fire 5 s (picked by hand) | 5 s | 20 s |
+| Village | Regeneration III 5 s: heals ~8 (12 ticks per point) | 5 s | 4 s |
+| Village secondary | golem: 15 hits x 6.5 = 97.5 dmg | 15 s | 49 s |
 
 ### Textures
 `gem.png` is the source: 3 frames of 16x16, left to right alive, cracked, dead (orange).
 Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [saturation] [brightness]` writes
-(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`; saturation 0 = gray scale)
+(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`, dark red: `vampire 350 1.0 0.6`, teal: `turtle 165 0.8 0.9`, pink: `heart 325 0.75 1.1`, brown: `archer 25 0.6 0.6`; saturation 0 = gray scale)
 `<name>_gem_alive/cracked/dead.png`. Then add `models/item/<name>_gem_*.json` (copy strength's), add the gem to
 `GEMS` in `tools/gen_item_models.py` and run it. The stage is the 2nd custom_model_data string
 ("alive"/"cracked"/"dead"), set by the server (`Gem.updateDisplay`).
@@ -235,12 +294,14 @@ Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [
 - `src/main/java/com/emrys/blizz_smp/gem/`:
   - `CustomItems`: vanilla-item helpers (id in custom_data, name, model, lore); `CustomItemEvents`: right-click
   - `Gem`: base class (primary on left-click, secondary on shift + right-click, passive in off hand, lives display)
-  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `VoidGem`, `ShadowGem`, `VillageGem`: the gems
+  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `VoidGem`, `ShadowGem`, `VillageGem`, `VampireGem`, `TurtleGem`, `HeartGem`, `ArcherGem`: the gems
   - `Displays`: show-only floating items
   - `Gems`: the list of all gem types, lookups by item stack / player
   - `GemData`: per-player gem type + lives (Fabric persistent attachment, copied on death)
   - `GemKeeper`: every tick: passives, tooltip/texture, and players with a gem keep exactly one of their type (gems on the ground are deleted;
-    in creative a missing gem is NOT given back: the creative screen holds the cursor item client-side, so that made copies;
+    in creative a missing gem is NOT given back by the tick check: the creative screen holds the cursor item client-side,
+    so that made copies; but a THROWN gem (Q / dragged out; the item entity's thrower) is given back next tick, also in
+    creative (bug: it was lost for good), and `/gem get` gives a missing own gem back (`GemKeeper.restoreIfMissing`);
     kept through death with `mixin/InventoryMixin` + Fabric `ServerPlayerEvents.COPY_FROM`)
   - `GemCycler`: swaps gem type
   - `Heart`: +1 life; `Lives`: PvP deaths take a life, the killer gets one

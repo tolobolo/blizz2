@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "blizz_smp:item/turtle_gem_alive"
+  }
+}

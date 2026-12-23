@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * For everyone:
- * - /gem get                            get a random gem, only if you don't have one yet
+ * - /gem get                            get a random gem if you have none yet; gives your own gem back if it went missing
  * Op only:
  * - /gem give <players> <gem|random>   give a gem (replaces their old one, lives stay)
  * - /gem remove <players>              take the gem away
@@ -62,6 +62,11 @@ public final class GemCommand {
 	private static int get(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
 		ServerPlayer player = c.getSource().getPlayerOrException();
 		if (Gems.gemOf(player) != null) {
+			// Lost it somehow (e.g. the creative delete slot): give their own gem back, never a second one.
+			if (GemKeeper.restoreIfMissing(player)) {
+				c.getSource().sendSuccess(() -> Component.literal("Your gem was missing - here it is again."), false);
+				return 1;
+			}
 			c.getSource().sendFailure(Component.literal("You already have a gem."));
 			return 0;
 		}

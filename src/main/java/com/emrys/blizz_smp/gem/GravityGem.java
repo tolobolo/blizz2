@@ -19,6 +19,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.EntityHitResult;
@@ -27,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Gray gem.
- * Primary: aim at another player or mob (up to 20 blocks, not through walls): it gets 4x gravity for 15 s and
+ * Primary: aim at another player or mob (up to 3 blocks, not through walls): it gets 4x gravity for 15 s and
  *   can't jump. Missing does nothing and starts no cooldown. (No jumping because 4x gravity alone made players
  *   FASTER: they land after ~3 ticks, and tapping jump gives the sprint-jump boost on every landing: 8.5 blocks/s
  *   instead of 7.1. Slowness doesn't help, the boost isn't affected by it. See tools/balance/cooldowns.py.)
@@ -36,7 +38,8 @@ import org.jspecify.annotations.Nullable;
  *   so diamond armor + this gem is halfway between diamond and netherite.
  */
 public class GravityGem extends Gem {
-	private static final double RANGE = 20.0;
+	/** Aimed primaries (gravity, fire, strength, void) reach 3 blocks (user: 20 was too much). */
+	private static final double RANGE = 3.0;
 	private static final int HEAVY_TICKS = 15 * 20;
 	private static final Identifier HEAVY_ID = BlizzSmp.id("gravity_gem_heavy");
 	/** +300% of total = 4x gravity. */
@@ -57,12 +60,12 @@ public class GravityGem extends Gem {
 	private static final Map<UUID, Long> HEAVY_UNTIL = new HashMap<>();
 
 	public GravityGem() {
-		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 0x707070, 15, 27); // target loses ~53 blocks of movement in 15 s (no jumping; tools/balance/cooldowns.py)
+		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 0x707070, 15, 52); // target loses ~104 blocks of movement in 15 s (no jumping + Slowness IV; tools/balance/cooldowns.py)
 	}
 
 	@Override
 	protected String primaryDescription() {
-		return "4x gravity and no jumping on the player or mob you aim at, for 15s";
+		return "4x gravity, no jumping and Slowness IV on the player or mob you aim at, for 15s";
 	}
 
 	@Override
@@ -124,6 +127,7 @@ public class GravityGem extends Gem {
 			jump.removeModifier(NO_JUMP_ID);
 			jump.addTransientModifier(NO_JUMP);
 		}
+		target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, HEAVY_TICKS, 3), player); // Slowness IV (user's wish)
 		HEAVY_UNTIL.put(target.getUUID(), (long) player.level().getServer().getTickCount() + HEAVY_TICKS);
 		player.level().playSound(null, target.getX(), target.getY(), target.getZ(),
 			SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 0.6F);
@@ -135,8 +139,13 @@ public class GravityGem extends Gem {
 
 	/** The living entity the player is looking at, or null. Blocks stop the aim. Never the player himself. */
 	static @Nullable LivingEntity findTarget(ServerPlayer player) {
+		return findTarget(player, RANGE);
+	}
+
+	/** The living entity under the crosshair within range blocks (not through walls), or null. */
+	static @Nullable LivingEntity findTarget(ServerPlayer player, double range) {
 		Vec3 from = player.getEyePosition();
-		Vec3 to = from.add(player.getLookAngle().scale(RANGE));
+		Vec3 to = from.add(player.getLookAngle().scale(range));
 		Vec3 blockHit = player.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
 		EntityHitResult hit = ProjectileUtil.getEntityHitResult(player, from, blockHit,
 			player.getBoundingBox().expandTowards(blockHit.subtract(from)).inflate(1.0),

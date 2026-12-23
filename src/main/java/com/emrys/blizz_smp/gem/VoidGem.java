@@ -10,15 +10,13 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -32,31 +30,51 @@ import java.util.UUID;
 
 /**
  * Purple gem (was called the shadow gem before the black shadow gem was made).
- * Primary: first left-click: 5 daggers appear and circle around the player (display entities, show only).
- *   Every next left-click throws one of them to where the player looks; the cooldown starts after the 5th.
+ * Primary: the player or mob you aim at (3 blocks, not through walls) gets Levitation I + Slowness X for 3 s:
+ *   it floats up ~2.8 blocks (under the 3 blocks that hurt when it lands) and can't walk away, only fight back.
+ *   A miss does nothing.
+ * Secondary (shift + right-click; was the primary until 2026-12-23): 5 daggers appear and circle around the player
+ *   (display entities, show only). Every left-click then throws one where the player looks (leftClickFirst, so it
+ *   works while the primary is on cooldown); the secondary cooldown starts after the 5th.
  *   The daggers stay until thrown (lost if the gem changes, dies, or the player logs out / server restarts).
- *   Each does 6 damage (a full bow shot) that ignores armor and the hit-immunity time, so all 5 count
- *   (damage type blizz_smp:gem_arrow from the mod's data pack, kept under its old name). Daggers point tip first:
- *   the circling ones where the player looks, thrown ones where they fly (VoidDagger: crossed item displays).
- *   A thrown dagger is no entity, only a picture the server moves (2 blocks/tick, 64 blocks) and checks for hits.
- * Secondary (shift + right-click): throws a free ender pearl that does no landing damage (PEARL_TAG,
- *   mixin/ThrownEnderpearlMixin). Cooldown 27 s: a pearl goes up to 53.5 blocks, 0.5 s per block.
+ *   Each does 6 damage that ignores armor, shields and the hit-immunity time, so all 5 count (damage type
+ *   blizz_smp:gem_arrow, kept under its old name). Daggers point tip first: the circling ones where the player
+ *   looks, thrown ones where they fly (VoidDagger: crossed item displays). A thrown dagger is no entity, only a
+ *   picture the server moves (2 blocks/tick, 64 blocks) and checks for hits.
+ *   (Until 2026-12-23 the secondary was a free ender pearl.)
  * Passive (off hand): ender pearl master: your ender pearls don't hurt you (mixin/ThrownEnderpearlMixin)
  *   and their cooldown is half as long, 0.5 s instead of 1 s (mixin/UseCooldownMixin).
  */
 public class VoidGem extends Gem {
 	public static final float DAGGER_DAMAGE = 6.0F;
-	public static final String PEARL_TAG = "blizz_smp_gem_pearl";
 	public static final ResourceKey<DamageType> GEM_ARROW = ResourceKey.create(Registries.DAMAGE_TYPE, BlizzSmp.id("gem_arrow"));
 	private static final int DAGGERS = 5;
+	/** Levitation I lifts ~0.93 blocks/s: 3 s = 2.8 blocks, so landing doesn't hurt. */
+	private static final int HOLD_SECONDS = 3;
 
 	public VoidGem() {
-		super("void_gem", "Void Gem", ChatFormatting.DARK_PURPLE, 0x9B30FF, 0, 15); // 5 daggers x 6 = 30 dmg through armor = 15 hearts
+		// hold: target can't run (sprint-jumping 7.1 blocks/s x 3 s = 21.4) + lifted 2.8 = ~24 blocks x 0.5 s
+		super("void_gem", "Void Gem", ChatFormatting.DARK_PURPLE, 0x9B30FF, HOLD_SECONDS, 12);
 	}
 
 	@Override
 	protected String primaryDescription() {
-		return "5 circling daggers; each click throws one (ignores armor)";
+		return "The one you aim at floats and can't walk away for 3s (Levitation + Slowness X)";
+	}
+
+	@Override
+	protected boolean primary(ServerPlayer player) {
+		LivingEntity target = GravityGem.findTarget(player);
+		if (target == null) {
+			return false; // a miss costs nothing
+		}
+		target.addEffect(new MobEffectInstance(MobEffects.LEVITATION, HOLD_SECONDS * 20, 0), player);
+		target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, HOLD_SECONDS * 20, 9), player);
+		Vec3 at = target.position().add(0, target.getBbHeight() / 2, 0);
+		colorParticles(player.level(), at, 20, 0.4, 0.6);
+		GemParticles.send(player.level(), ParticleTypes.WITCH, at.x, at.y, at.z, 10, 0.4, 0.6, 0.4, 0.0);
+		player.level().playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.SHULKER_SHOOT, SoundSource.PLAYERS, 1.0F, 0.8F);
+		return true;
 	}
 
 	@Override
@@ -66,23 +84,50 @@ public class VoidGem extends Gem {
 
 	@Override
 	protected String secondaryDescription() {
-		return "Throw a free ender pearl (no landing damage)";
-	}
-
-	/** Shift + right-click: a free ender pearl, thrown like vanilla does it; tagged so it does no landing damage. */
-	@Override
-	protected boolean secondary(ServerPlayer player) {
-		ThrownEnderpearl pearl = Projectile.spawnProjectileFromRotation(ThrownEnderpearl::new, player.level(),
-			new ItemStack(Items.ENDER_PEARL), player, 0.0F, 1.5F, 1.0F);
-		pearl.addTag(PEARL_TAG);
-		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-			SoundEvents.ENDER_PEARL_THROW, SoundSource.NEUTRAL, 0.5F, 0.4F);
-		return true;
+		return "5 circling daggers, then each left-click throws one (ignores armor and shields)";
 	}
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 27; // a pearl goes up to 53.5 blocks (1.5 blocks/tick at 38 degrees) x 0.5 s
+		return 15; // 5 daggers x 6 = 30 dmg through armor = 15 hearts
+	}
+
+	/** Summons the 5 daggers; the cooldown starts after the 5th is thrown (startSecondaryCooldown). */
+	@Override
+	protected boolean secondary(ServerPlayer player) {
+		List<VoidDagger> loaded = LOADED.get(player.getUUID());
+		if (loaded != null && !loaded.isEmpty()) {
+			player.sendSystemMessage(Component.literal(loaded.size() + " daggers ready - left-click to throw one").withStyle(ChatFormatting.DARK_PURPLE), true);
+			return false;
+		}
+		loaded = new ArrayList<>();
+		for (int i = 0; i < DAGGERS; i++) {
+			loaded.add(new VoidDagger(player.level(), ringPosition(player, i, DAGGERS), player.getYRot(), player.getXRot()));
+		}
+		LOADED.put(player.getUUID(), loaded);
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+			SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 1.0F, 1.2F);
+		player.sendSystemMessage(Component.literal("5 daggers ready - left-click to throw one").withStyle(ChatFormatting.DARK_PURPLE), true);
+		return false;
+	}
+
+	/** Left-click with daggers circling: throw one instead of using the primary. */
+	@Override
+	protected boolean leftClickFirst(ServerPlayer player) {
+		List<VoidDagger> loaded = LOADED.get(player.getUUID());
+		if (loaded == null || loaded.isEmpty()) {
+			return false;
+		}
+		VoidDagger next = loaded.removeLast();
+		next.discard();
+		shoot(player);
+		if (loaded.isEmpty()) {
+			LOADED.remove(player.getUUID());
+			startSecondaryCooldown(player); // last dagger: cooldown starts now
+		} else {
+			player.sendSystemMessage(Component.literal(loaded.size() + " daggers left").withStyle(ChatFormatting.DARK_PURPLE), true);
+		}
+		return true;
 	}
 
 	@Override
@@ -117,30 +162,6 @@ public class VoidGem extends Gem {
 	/** 64 blocks at 2 blocks per tick. */
 	private static final int MAX_AGE = 32;
 
-	@Override
-	protected boolean primary(ServerPlayer player) {
-		List<VoidDagger> loaded = LOADED.get(player.getUUID());
-		if (loaded == null || loaded.isEmpty()) {
-			loaded = new ArrayList<>();
-			for (int i = 0; i < DAGGERS; i++) {
-				loaded.add(new VoidDagger(player.level(), ringPosition(player, i, DAGGERS), player.getYRot(), player.getXRot()));
-			}
-			LOADED.put(player.getUUID(), loaded);
-			player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-				SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 1.0F, 1.2F);
-			player.sendSystemMessage(Component.literal("5 daggers ready - left-click to throw one").withStyle(ChatFormatting.DARK_PURPLE), true);
-			return false;
-		}
-		VoidDagger next = loaded.removeLast();
-		next.discard();
-		shoot(player);
-		if (loaded.isEmpty()) {
-			LOADED.remove(player.getUUID());
-			return true; // last dagger: cooldown starts now
-		}
-		player.sendSystemMessage(Component.literal(loaded.size() + " daggers left").withStyle(ChatFormatting.DARK_PURPLE), true);
-		return false;
-	}
 
 	/**
 	 * Throws a dagger straight along the crosshair, tip first, starting just in front of the eyes (like a bow shot).

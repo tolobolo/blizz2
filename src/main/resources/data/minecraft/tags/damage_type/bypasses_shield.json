@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "blizz_smp:true_fire"
+    "blizz_smp:true_fire",
+    "blizz_smp:gem_arrow"
   ]
 }

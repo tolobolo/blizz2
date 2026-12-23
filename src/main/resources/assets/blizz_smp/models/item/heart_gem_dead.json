@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "blizz_smp:item/heart_gem_dead"
+  }
+}

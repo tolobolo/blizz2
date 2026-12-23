@@ -32,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Orange gem.
- * Primary: true fire: left-click sets the player/mob you aim at (20 blocks, not through walls, like the gravity
+ * Primary: true fire: left-click sets the player/mob you aim at (3 blocks, not through walls, like the gravity
  *   gem) on fire for 5 s: 1 damage every 0.5 s with damage type blizz_smp:true_fire, which goes through armor,
  *   shields and hit-immunity and isn't stopped by Fire Resistance or water (tags in data/minecraft/tags/damage_type).
  *   The target also burns normally (vanilla fire, for the look; water puts that part out). A miss does nothing.
