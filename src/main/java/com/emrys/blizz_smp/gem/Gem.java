@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
  * - Secondary (the defence): SHIFT + right-click with the gem in the main hand. Own cooldown (action bar only).
  *   Optional: gems without one say "none yet".
  * - Passive: active all the time, but ONLY while the gem is in the off hand (GemKeeper ticks it).
- * - A dead gem (0 lives) does nothing; a cracked gem (1-2 lives) has no secondary (see Lives for how lives change).
+ * - A dead gem (0 lives) does nothing; a cracked gem (1-2 lives) only has its primary (no secondary, no passive) (see Lives for how lives change).
  *
  * Lives are stored on the player (see GemData), not on the item, so they survive switching gem type.
  */
@@ -68,6 +68,11 @@ public abstract class Gem {
 	 * @return true to start the cooldown now; false if the ability starts it itself later (with startCooldown)
 	 */
 	protected abstract boolean primary(ServerPlayer player);
+
+	/** False for a gem whose primary isn't made yet: left-click does nothing, the tooltip says "none yet". */
+	protected boolean hasPrimary() {
+		return true;
+	}
 
 	/** Short text for the tooltip: what the primary does. */
 	protected abstract String primaryDescription();
@@ -138,12 +143,13 @@ public abstract class Gem {
 
 	/** True if this gem's passive should be on for the player right now. */
 	public boolean passiveActive(ServerPlayer player) {
-		return is(player.getOffhandItem()) && !GemData.get(player).isDead();
+		GemData data = GemData.get(player);
+		return is(player.getOffhandItem()) && !data.isDead() && !data.isCracked(); // cracked: primary only
 	}
 
 	/** Left-click with this gem in the main hand (from mixin/ServerGamePacketListenerImplMixin): the primary. */
 	public void attack(ServerPlayer player, ItemStack stack) {
-		if (player.getCooldowns().isOnCooldown(stack)) {
+		if (!hasPrimary() || player.getCooldowns().isOnCooldown(stack)) {
 			return;
 		}
 		if (GemData.get(player).isDead()) {
@@ -168,7 +174,7 @@ public abstract class Gem {
 			return InteractionResult.CONSUME;
 		}
 		if (GemData.get(player).isCracked()) {
-			player.sendSystemMessage(Component.literal("Your gem is cracked: no secondary until it has 3 lives.")
+			player.sendSystemMessage(Component.literal("Your gem is cracked: only the primary works until it has 3 lives.")
 				.withStyle(ChatFormatting.GRAY), true);
 			return InteractionResult.CONSUME;
 		}
@@ -189,6 +195,12 @@ public abstract class Gem {
 
 	/** Server tick when each player's secondary cooldown ends. */
 	private final Map<UUID, Long> secondaryReadyAt = new HashMap<>();
+
+	/** Starts the secondary cooldown now, for a secondary that returned false and finishes later (strength's hit). */
+	public void startSecondaryCooldown(ServerPlayer player) {
+		int ticks = (secondaryEffectSeconds() + secondaryCooldownSeconds()) * 20;
+		secondaryReadyAt.put(player.getUUID(), (long) player.level().getServer().getTickCount() + ticks);
+	}
 
 	/** Server tick when each player's cooldown for this gem ends (for the "ready" puff). */
 	private final Map<UUID, Long> readyAt = new HashMap<>();
@@ -308,7 +320,7 @@ public abstract class Gem {
 		}
 		CustomItems.setLore(stack, List.of(
 			Component.literal("Primary (left-click): ").withStyle(ChatFormatting.GOLD)
-				.append(Component.literal(primaryDescription()).withStyle(ChatFormatting.WHITE))
+				.append(Component.literal(hasPrimary() ? primaryDescription() : "none yet").withStyle(ChatFormatting.WHITE))
 				.withStyle(style -> style.withItalic(false)),
 			Component.literal("Secondary (shift + right-click): ").withStyle(ChatFormatting.LIGHT_PURPLE)
 				.append(Component.literal(secondaryDescription()).withStyle(ChatFormatting.WHITE))
@@ -317,12 +329,14 @@ public abstract class Gem {
 				.append(Component.literal(passiveDescription()).withStyle(ChatFormatting.WHITE))
 				.withStyle(style -> style.withItalic(false)),
 			Component.literal("Cooldown: ").withStyle(ChatFormatting.GRAY)
-				.append(Component.literal("primary " + cooldownText(effectSeconds, cooldownSeconds)
-					+ (hasSecondary() ? ", secondary " + cooldownText(secondaryEffectSeconds(), secondaryCooldownSeconds()) : ""))
+				.append(Component.literal(String.join(", ", java.util.stream.Stream.of(
+						hasPrimary() ? "primary " + cooldownText(effectSeconds, cooldownSeconds) : null,
+						hasSecondary() ? "secondary " + cooldownText(secondaryEffectSeconds(), secondaryCooldownSeconds()) : null)
+					.filter(java.util.Objects::nonNull).toList()))
 					.withStyle(ChatFormatting.WHITE))
 				.withStyle(style -> style.withItalic(false)),
 			Component.literal("Lives: " + lives + "/" + GemData.MAX_LIVES
-				+ (lives <= 0 ? " (dead: no powers)" : lives <= 2 ? " (cracked: no secondary)" : "")).withStyle(ChatFormatting.GRAY)
+				+ (lives <= 0 ? " (dead: no powers)" : lives <= 2 ? " (cracked: primary only)" : "")).withStyle(ChatFormatting.GRAY)
 				.withStyle(style -> style.withItalic(false))
 		));
 	}

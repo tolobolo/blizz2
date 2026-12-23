@@ -205,6 +205,11 @@ public class BuffGem extends Gem {
 			player.setDeltaMovement(forward.x, DOUBLE_JUMP_UP, forward.z);
 			player.syncVelocity = true;
 			player.resetFallDistance();
+			// puff under the feet (user's wish, the one passive with particles): white swirls + end-rod sparks
+			ServerLevel level = player.level();
+			Gems.BUFF_GEM.colorParticles(level, player.position(), 12, 0.4, 0.1);
+			GemParticles.send(level, ParticleTypes.END_ROD, player.getX(), player.getY(), player.getZ(), 8, 0.3, 0.05, 0.3, 0.03);
+			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.6F, 1.3F);
 			NEXT_DOUBLE_JUMP.put(player.getUUID(), now + DOUBLE_JUMP_COOLDOWN_TICKS);
 		}
 	}

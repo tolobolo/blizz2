@@ -55,12 +55,15 @@ public final class GemKeeper {
 			GravityGem.tickHeavy(server);
 			FireGem.tickCharge(server);
 			FireGem.tickBurning(server);
-			VoidGem.tickArrows(server);
+			VoidGem.tickDaggers(server);
 			BuffGem.tickWebs(server);
 			ShadowGem.tickHidden(server);
 			VillageGem.tickGolems(server);
 		});
-		ServerLifecycleEvents.SERVER_STOPPING.register(server -> BuffGem.removeAllWebs());
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			BuffGem.removeAllWebs();
+			VoidGem.removeAll();
+		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
 			if (entity instanceof ItemEntity item && Gems.isGem(item.getItem())) {
 				entity.discard();

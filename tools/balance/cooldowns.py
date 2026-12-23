@@ -70,6 +70,14 @@ sword_hit = (8 + 6) * 1.5 + 3
 axe_hit = (10 + 6) * 1.5 + 3
 print(f"\nSUPER ATTACK extra damage: sword +{sword_hit:.0f}, axe +{axe_hit:.0f} (Strength II from the gem, crit, Sharpness V)")
 
+# ---------- Strength gem primary: Weakness II on the target for 15 s ----------
+# Weakness: -4 attack damage per level (MobEffects.WEAKNESS), so II = -8. Crits multiply it, Sharpness is added after.
+# Same attacker as the speed gem: netherite axe, 1 hit/s, every hit a crit.
+WEAK_SECONDS = 15
+weak_per_hit = min(8, axe) * 1.5
+weak_dmg = weak_per_hit * normal_rate * WEAK_SECONDS
+print(f"\nWEAKNESS II for {WEAK_SECONDS} s: -{weak_per_hit:.0f} per crit axe hit x {normal_rate * WEAK_SECONDS:.0f} hits = {weak_dmg:.0f} damage prevented")
+
 # ---------- Dash ----------
 dash_blocks = 17.6
 
@@ -91,7 +99,8 @@ fire_dmg = 162
 SEC_PER_HEART, SEC_PER_BLOCK = 1.0, 0.5
 print(f"\nCOOLDOWNS: {SEC_PER_HEART} s per heart (2 damage), {SEC_PER_BLOCK} s per block")
 rows = [
-    ("Strength (super attack, axe)", axe_hit / 2 * SEC_PER_HEART, "damage"),
+    ("Strength (Weakness II, 15 s)", weak_dmg / 2 * SEC_PER_HEART, "damage prevented"),
+    ("Strength sec. (super attack)", axe_hit / 2 * SEC_PER_HEART, "damage"),
     ("Speed (Haste V axe, 15 s)", speed_dmg / 2 * SEC_PER_HEART, "damage"),
     ("Fire (fireball)", fire_dmg / 2 * SEC_PER_HEART, "damage"),
     ("Buff (dash + hit)", dash_blocks * SEC_PER_BLOCK + dash_hit_dmg / 2 * SEC_PER_HEART, "movement + damage"),

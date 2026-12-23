@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
  *   or whoever the player hit (last 5 s), never the player. Weaker hits than a normal golem (attack damage
  *   5 instead of 15, so 2.5-6.5 instead of 7.5-21.5) but the same knockback (vanilla's fixed 0.4 upward push).
  *   It follows the player, disappears after 15 s, and drops nothing if killed (no iron farming).
+ *   Anyone else who hits the golem gets attacked too (vanilla HurtByTargetGoal).
  *   Golems carry tag GOLEM_TAG and are removed on load if left over.
  * Passive (off hand): Hero of the Village II.
  */
@@ -78,7 +79,8 @@ public class VillageGem extends Gem {
 		Vec3 look = player.getLookAngle();
 		Vec3 pos = player.position().add(look.x * 2, 0, look.z * 2);
 		golem.setPos(pos.x, player.getY(), pos.z);
-		golem.setPlayerCreated(true);
+		// NOT setPlayerCreated(true): IronGolem.canAttack refuses every player for player-built golems, so it never
+		// attacked players (only mobs). It never goes for its owner: tickGolems drops that target at once.
 		golem.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(GOLEM_ATTACK_DAMAGE);
 		level.addFreshEntity(golem);
 		golem.addTag(GOLEM_TAG); // after adding, so the leftover check on load doesn't remove it right away

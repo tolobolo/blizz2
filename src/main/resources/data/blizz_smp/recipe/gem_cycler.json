@@ -29,7 +29,7 @@
       },
       "minecraft:lore": [
         {
-          "text": "Right-click: your gem becomes a random other gem after 30s",
+          "text": "Right-click: your gem becomes a random other gem",
           "color": "gray",
           "italic": false
         }

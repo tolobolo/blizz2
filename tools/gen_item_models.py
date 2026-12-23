@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "src/main/resources/assets"
 GEMS = ["strength_gem", "speed_gem", "buff_gem", "gravity_gem", "fire_gem", "void_gem", "shadow_gem", "village_gem"]   # keep in step with Gems.ALL
-ITEMS = ["heart", "gem_cycler"]
+ITEMS = ["heart", "gem_cycler", "void_dagger"]   # void_dagger: show only (VoidDagger.dagger())
 STAGES = ["alive", "cracked", "dead"]
 
 

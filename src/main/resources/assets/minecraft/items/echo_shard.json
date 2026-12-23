@@ -241,6 +241,13 @@
           "type": "minecraft:model",
           "model": "blizz_smp:item/gem_cycler"
         }
+      },
+      {
+        "when": "void_dagger",
+        "model": {
+          "type": "minecraft:model",
+          "model": "blizz_smp:item/void_dagger"
+        }
       }
     ],
     "fallback": {
