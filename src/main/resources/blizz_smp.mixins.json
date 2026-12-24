@@ -9,6 +9,7 @@
 		"ConsumableMixin",
 		"CrossbowItemInvoker",
 		"CrossbowItemMixin",
+		"IceBallMixin",
 		"InventoryMixin",
 		"ItemConsumeMixin",
 		"LargeFireballMixin",

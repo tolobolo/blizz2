@@ -80,7 +80,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   - **Secondary**: SHIFT + right-click with the gem in the main hand (`Gem.use`, UseItemCallback; returns CONSUME =
     no arm swing). Own cooldown (`secondaryEffectSeconds` + `secondaryCooldownSeconds`, in memory, action bar only).
     Optional: all but speed have one; the others say "none yet" (user: add them when ideas come).
-    The primary can be missing too (`hasPrimary` false; no gem uses that now): left-click does nothing, tooltip "none yet".
+    The primary can be missing too (`hasPrimary` false; no gem uses that right now): left-click does nothing, tooltip "none yet".
     Plain right-click does nothing.
   - **Passive** (was called "secondary" before): ONLY active while the gem is in the off hand.
 - Balance: each gem should be about as strong as a shield, not stronger.
@@ -169,8 +169,8 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     the secondary cooldown (40 s) starts then (`Gem.startSecondaryCooldown` counts only the cooldown). In memory only. No particles while hidden (on purpose). Passive Invisibility (armor shows).
   - Village gem (green): primary = Regeneration III for 5 s (heals ~8; cooldown 4 s by the rule, healing counted
     like damage; heart particles). Secondary (was the primary until 2026-12-23) = summon an iron golem for 15 s (tag `blizz_smp_golem`). It attacks whoever hit the
-    player or whom the player hit (last 5 s), never the player, follows the player, then poofs. Attack damage 5
-    instead of 15 (hits 2.5-6.5 instead of 7.5-21.5) but the same knockback (vanilla's fixed 0.4 upward push in
+    player or whom the player hit (last 5 s), never the player, follows the player, then poofs. Vanilla attack damage 15
+    (hits 7.5-21.5; was 5, then 8: the user wanted a real golem, it is easy to kill and lasts 15 s), movement speed 0.35 (vanilla 0.25, keeps up), vanilla knockback (vanilla's fixed 0.4 upward push in
     `IronGolem.doHurtTarget`). Killing it drops nothing (Fabric ALLOW_DEATH -> discard).
     NOT player-created: `IronGolem.canAttack` refuses all players for player-created golems (bug: it only hit mobs).
     Others who hit it get attacked too (vanilla HurtByTargetGoal); the owner as target is dropped every tick.
@@ -214,10 +214,23 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     power from the use time). (The passive was 4x bow + crossbow self-reload for a moment: the user found it too
     much.) Vanilla clients still animate the pull/charge at normal speed; the server decides the shot. Both bows and
     crossbows on purpose (user: an ability for only one of them felt weird). Power shot = maybe later.
+  - Ice gem (light blue, `recolor_gem.py ice 195 0.45 1.3`): primary = ice prison: the player/mob you touch
+    (`findTarget(player, 2)`, feet max 2 blocks apart; a miss does nothing) and YOU are boxed in together for 5 s
+    (user: a cage fight): packed ice shell around a 3 x 3 x 3 room centred between you (walls, roof, floor; only into
+    air blocks). Breakable, never drops (Fabric PlayerBlockBreakEvents.BEFORE: silk touch would give free ice); the
+    rest removed after 5 s / on server stop (`IceGem.tickPrisons` / `removeAll`, only blocks still packed ice).
+    Secondary = ice storm 15 s (+30 s cooldown by hand), 5 blocks around you (was 3) and moving with you (`IceGem.tickStorms`):
+    every other living entity inside (`canFreeze`: leather armor protects) gets +8 freeze ticks per tick (vanilla takes
+    2 off outside powder snow, so +6 net: fully frozen in ~1.2 s, 3x powder snow (was +4 = like powder snow; user wanted it quicker): frost overlay, slowdown, then vanilla's 1 freeze damage
+    every 2 s), capped at required + 2 so it stays fully frozen; one ice ball every 3 ticks falls from 8 blocks up at a
+    random spot in the circle, snow falls in it (snowflake + snowball item particles, the user's wish) (tag `blizz_smp_ice_storm`: normal ice ball damage, never hurts you, removed on load). Passive: your ice balls (vanilla `IceBall`, normally ceil(speed x 1.3) = 2 damage) hit like a fully
+    charged bow arrow without enchantments: 6 + crit bonus random(0-4) (`mixin/IceBallMixin` on `getDamage`, owner
+    = the thrower), and every kill (players and mobs, Fabric AFTER_DEATH, killer = the source's causing entity)
+    drops 0-5 ice balls where it died (was 1-10), like loot (was put straight into the inventory; the user wanted a drop; any mob counts, also the Ender Dragon: its death runs `LivingEntity.die`).
 - Particles: always through `GemParticles.send` (vanilla particle types only, so unmodded clients see them; no new
   particle types). It sets "override limiter" so they show even when a player has particles on Minimal/Decreased
   (plain `ServerLevel.sendParticles` is dropped by those settings), and only sends to players within 48 blocks. Only for PRIMARIES, never passives (user's choice: passives stay invisible), except
-  buff's double jump (user asked: white swirls + end-rod sparks at the feet, breeze jump sound).
+  buff's double jump (user asked: white swirls + end-rod sparks at the feet, breeze jump sound) and the ice storm's snow (user asked).
   PvP texture packs often make some particle textures invisible (e.g. the user's DiamondSMP pack blanks
   flame, generic_0-7, big_smoke, explosion, lava, crit, sweep). So DON'T use particles built on those
   (dust, flame, small_flame, cloud, poof, smoke, portal, snowflake, dragon_breath...). Use ones with their own
@@ -227,7 +240,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls + electric sparks during
   Haste V; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
-  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown swirls on the ground + end-rod sparks up where the rain starts; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
+  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown swirls on the ground + end-rod sparks up where the rain starts; ice: light blue swirls + packed ice bits on the prison; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
   Every gem: a puff of its colour when the cooldown is over ("ready", `Gem.tickReady`).
 - Cooldown text: while the primary/secondary (or a gem's extra timer from `extraTimers`, e.g. buff's double jump) is on
@@ -265,13 +278,15 @@ Numbers come from `tools/balance/` (vanilla physics/damage formulas; run with `p
 | Heart secondary | +5 full hearts for 30 s = 10 healing | 30 s | 5 s |
 | Archer | arrow rain: max 4 hits on one target (hit immunity) x 4 = 16 dmg | 2 s | 8 s |
 | Archer secondary | rapid fire 5 s (picked by hand) | 5 s | 20 s |
+| Ice | prison 5 s: target can't run (sprint 5.6 x 5 = 28 blocks; they can break out) | 5 s | 14 s |
+| Ice secondary | ice storm 15 s: freeze (~6 dmg + slowdown) + falling ice balls (picked by hand) | 15 s | 30 s |
 | Village | Regeneration III 5 s: heals ~8 (12 ticks per point) | 5 s | 4 s |
-| Village secondary | golem: 15 hits x 6.5 = 97.5 dmg | 15 s | 49 s |
+| Village secondary | golem: 15 hits x 21.5 = 322 dmg (rule: ~160 s; kept 49, user's choice: easy to kill, short) | 15 s | 49 s |
 
 ### Textures
 `gem.png` is the source: 3 frames of 16x16, left to right alive, cracked, dead (orange).
 Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [saturation] [brightness]` writes
-(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`, dark red: `vampire 350 1.0 0.6`, teal: `turtle 165 0.8 0.9`, pink: `heart 325 0.75 1.1`, brown: `archer 25 0.6 0.6`; saturation 0 = gray scale)
+(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`, dark red: `vampire 350 1.0 0.6`, teal: `turtle 165 0.8 0.9`, pink: `heart 325 0.75 1.1`, brown: `archer 25 0.6 0.6`, light blue: `ice 195 0.45 1.3`; saturation 0 = gray scale)
 `<name>_gem_alive/cracked/dead.png`. Then add `models/item/<name>_gem_*.json` (copy strength's), add the gem to
 `GEMS` in `tools/gen_item_models.py` and run it. The stage is the 2nd custom_model_data string
 ("alive"/"cracked"/"dead"), set by the server (`Gem.updateDisplay`).
@@ -294,7 +309,7 @@ Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [
 - `src/main/java/com/emrys/blizz_smp/gem/`:
   - `CustomItems`: vanilla-item helpers (id in custom_data, name, model, lore); `CustomItemEvents`: right-click
   - `Gem`: base class (primary on left-click, secondary on shift + right-click, passive in off hand, lives display)
-  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `VoidGem`, `ShadowGem`, `VillageGem`, `VampireGem`, `TurtleGem`, `HeartGem`, `ArcherGem`: the gems
+  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `VoidGem`, `ShadowGem`, `VillageGem`, `VampireGem`, `TurtleGem`, `HeartGem`, `ArcherGem`, `IceGem`: the gems
   - `Displays`: show-only floating items
   - `Gems`: the list of all gem types, lookups by item stack / player
   - `GemData`: per-player gem type + lives (Fabric persistent attachment, copied on death)

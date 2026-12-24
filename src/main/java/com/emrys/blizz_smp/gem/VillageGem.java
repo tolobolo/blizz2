@@ -38,7 +38,8 @@ import org.jspecify.annotations.Nullable;
 public class VillageGem extends Gem {
 	public static final String GOLEM_TAG = "blizz_smp_golem";
 	private static final int GOLEM_SECONDS = 15;
-	private static final double GOLEM_ATTACK_DAMAGE = 5.0;
+	/** Vanilla 0.25; faster so it keeps up with the player. */
+	private static final double GOLEM_SPEED = 0.35;
 	/** How long (ticks) a hit by/on the player still makes the golem go after that mob. */
 	private static final int REMEMBER_TICKS = 100;
 
@@ -103,7 +104,7 @@ public class VillageGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 49; // golem: up to 15 hits x 6.5 = 97.5 dmg = 48.75 hearts
+		return 49; // golem: up to 15 hits x 21.5 (rule: ~160 s), kept at 49 on purpose: the user wanted a real golem
 	}
 
 	/**
@@ -133,7 +134,8 @@ public class VillageGem extends Gem {
 		golem.setPos(pos.x, player.getY(), pos.z);
 		// NOT setPlayerCreated(true): IronGolem.canAttack refuses every player for player-built golems, so it never
 		// attacked players (only mobs). It never goes for its owner: tickGolems drops that target at once.
-		golem.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(GOLEM_ATTACK_DAMAGE);
+		// vanilla attack damage 15 (hits 7.5-21.5): the user wanted a real golem (it is easy to kill and only lasts 15 s)
+		golem.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(GOLEM_SPEED);
 		level.addFreshEntity(golem);
 		golem.addTag(GOLEM_TAG); // after adding, so the leftover check on load doesn't remove it right away
 		GUARDS.put(golem.getUUID(), new Guard(golem, player.getUUID(), level.getServer().getTickCount() + GOLEM_SECONDS * 20L));
