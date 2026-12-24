@@ -105,8 +105,11 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     player targets. (Was Weakness II for 15 s for a moment on 2026-12-23: 90 s cooldown, the user swapped it.) Secondary (was the primary until 2026-12-23) =
     super attack: shift + right-click charges it, the next melee hit with any item does double damage (main target
     only, not the sweep); the secondary cooldown starts after that hit (`Gem.startSecondaryCooldown`); the charge is
-    lost if the gem is cracked/dead. Passive Strength II.
-  - Speed gem (yellow): primary Haste V for 15 s, passive Speed I.
+    lost if the gem is cracked/dead. Passive +2 attack damage (transient ATTACK_DAMAGE modifier, NOT the Strength
+    effect: effects don't stack, so a Strength II potion made the gem useless; was Strength II = +6. +2 = about a shield:
+    `tools/balance/shield_duel.py`).
+  - Speed gem (yellow): primary Haste V for 15 s, passive +7 % speed (transient MOVEMENT_SPEED modifier, same
+    operation as the Speed effect, so it stacks with Speed potions; was Speed I = +20 %, cut to a third like strength).
   - Buff gem (white): primary = dash forward where you look (fall distance reset). Every living entity the player
     passes through during the dash (0.75 s) is hit once, like by a netherite spear at that speed: 1 + relative speed
     (blocks/s, from `getKnownSpeed`) x 1.2, needs >= 4.6 blocks/s, damage type `minecraft:spear`, capped at 20

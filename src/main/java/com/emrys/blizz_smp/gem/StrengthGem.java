@@ -1,5 +1,10 @@
 package com.emrys.blizz_smp.gem;
 
+import com.emrys.blizz_smp.BlizzSmp;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -17,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
  *   you, like a Knockback III hit (power 1.5: ~11.5 blocks; knockback resistance counts). A miss does nothing.
  * Secondary (shift + right-click): super attack. The next hit (with any item) does double damage; the cooldown
  *   starts after that hit (see SuperAttack and mixin/PlayerMixin).
- * Passive (off hand): Strength II.
+ * Passive (off hand): +2 attack damage (attribute, stacks with Strength potions).
  */
 public class StrengthGem extends Gem {
 	/** LivingEntity.knockback power; the old Knockback enchant gave 0.5 per level, so III = 1.5. */
@@ -93,11 +98,30 @@ public class StrengthGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "Strength II";
+		return "+2 attack damage (stacks with Strength potions)";
 	}
+
+	/**
+	 * +2 attack damage as an attribute modifier, not the Strength effect: effects don't stack, so with a Strength II
+	 * potion the gem did nothing. Was Strength II (+6); +2 is about as good as a shield (tools/balance/shield_duel.py:
+	 * ties or near-ties with and without potions; a stone-axe crit on an unarmored player can't one-hit).
+	 */
+	private static final Identifier DAMAGE_ID = BlizzSmp.id("strength_gem_damage");
+	private static final AttributeModifier DAMAGE = new AttributeModifier(DAMAGE_ID, 2.0, AttributeModifier.Operation.ADD_VALUE);
 
 	@Override
 	protected void passive(ServerPlayer player) {
-		keepEffect(player, MobEffects.STRENGTH, 1);
+		AttributeInstance damage = player.getAttribute(Attributes.ATTACK_DAMAGE);
+		if (damage != null && !damage.hasModifier(DAMAGE_ID)) {
+			damage.addTransientModifier(DAMAGE);
+		}
+	}
+
+	@Override
+	protected void passiveEnd(ServerPlayer player) {
+		AttributeInstance damage = player.getAttribute(Attributes.ATTACK_DAMAGE);
+		if (damage != null) {
+			damage.removeModifier(DAMAGE_ID);
+		}
 	}
 }
