@@ -165,7 +165,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     Secondary (was the primary until 2026-12-23) = 30 s true invisibility: Invisibility without particles, AND other players get
     empty armor/hand slots (`mixin/ClientboundSetEquipmentPacketMixin` blanks equipment packets for hidden players'
     entity ids; real equipment is re-sent when it ends), mobs notice you like a naked invisible player
-    (`mixin/LivingEntityMixin`). Ends only on a critical hit (`mixin/PlayerMixin`, attackVisualEffects) or after 30 s;
+    (`mixin/LivingEntityMixin`). Ends only on a critical hit or a mace smash attack (a sprinting smash is no crit) (`mixin/PlayerMixin`, attackVisualEffects) or after 30 s;
     the secondary cooldown (40 s) starts then (`Gem.startSecondaryCooldown` counts only the cooldown). In memory only. No particles while hidden (on purpose). Passive Invisibility (armor shows).
   - Village gem (green): primary = Regeneration III for 5 s (heals ~8; cooldown 4 s by the rule, healing counted
     like damage; heart particles). Secondary (was the primary until 2026-12-23) = summon an iron golem for 15 s (tag `blizz_smp_golem`). It attacks whoever hit the
