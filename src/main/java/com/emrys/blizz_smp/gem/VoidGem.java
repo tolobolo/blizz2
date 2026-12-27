@@ -55,7 +55,7 @@ public class VoidGem extends Gem {
 
 	public VoidGem() {
 		// hold: target can't run (sprint-jumping 7.1 blocks/s x 3 s = 21.4) + lifted 2.8 = ~24 blocks x 0.5 s
-		super("void_gem", "Void Gem", ChatFormatting.DARK_PURPLE, 0x9B30FF, HOLD_SECONDS, 12);
+		super("void_gem", "Void Gem", ChatFormatting.DARK_PURPLE, 0x9B30FF, HOLD_SECONDS, 9); // ~24 blocks lost = 12 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	@Override
@@ -90,7 +90,7 @@ public class VoidGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 23; // 5 daggers x 5 = 25 true damage over ~2 s of throwing + 23 s (evened out 2026-12-27: ~1 damage/healing per second of the whole cycle vs a diamond Prot IV kit)
+		return 18; // typically 4 of 5 daggers hit = 20 true damage (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	/** Summons the 5 daggers; the cooldown starts after the 5th is thrown (startSecondaryCooldown). */

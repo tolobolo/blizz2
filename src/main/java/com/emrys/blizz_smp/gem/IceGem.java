@@ -64,7 +64,7 @@ public class IceGem extends Gem {
 	private static final List<Prison> PRISONS = new ArrayList<>();
 
 	public IceGem() {
-		super("ice_gem", "Ice Gem", ChatFormatting.AQUA, 0x9EE6FF, PRISON_SECONDS, 14);
+		super("ice_gem", "Ice Gem", ChatFormatting.AQUA, 0x9EE6FF, PRISON_SECONDS, 9); // 28 blocks kept from running = 14 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	@Override

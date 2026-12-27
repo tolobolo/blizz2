@@ -42,7 +42,7 @@ public class BuffGem extends Gem {
 	private static final double DASH_SPEED = 2.0;
 
 	public BuffGem() {
-		super("buff_gem", "Buff Gem", ChatFormatting.WHITE, 0xF0F0F0, 0, 19); // dash up to 17.6 blocks (8.8 s) + hit up to 20 dmg (10 s)
+		super("buff_gem", "Buff Gem", ChatFormatting.WHITE, 0xF0F0F0, 0, 11); // ~12 blocks (6) + a dash hit ~15 ignoring Protection (5) (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	@Override
@@ -185,7 +185,7 @@ public class BuffGem extends Gem {
 			hit.add(target.getUUID());
 			float damage = Math.min(HIT_CAP, 1 + (float) Math.floor(relativeSpeed * SPEAR_MULTIPLIER));
 			DamageSource source = player.damageSources().source(DamageTypes.SPEAR, player);
-			if (target.hurtServer(player.level(), source, damage)) {
+			if (GemStrike.run(() -> target.hurtServer(player.level(), source, damage))) { // ignores Protection
 				target.knockback(0.5, -look.x, -look.z, source, damage);
 				player.level().playSound(null, target.getX(), target.getY(), target.getZ(),
 					SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0F, 1.0F);

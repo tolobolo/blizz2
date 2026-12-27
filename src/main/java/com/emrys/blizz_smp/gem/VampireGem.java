@@ -149,7 +149,7 @@ public class VampireGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 54; // sprint-flying 21.6 blocks/s x 5 s = 108 blocks x 0.5 s
+		return 20; // ~50 blocks flown typically = 25 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	@Override

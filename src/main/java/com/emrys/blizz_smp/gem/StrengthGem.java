@@ -68,7 +68,7 @@ public class StrengthGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 14; // super attack +27 damage (axe) = 13.5 hearts
+		return 7; // doubled hit ignoring Protection ~8 instead of a normal ~1 = +7 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	/** Charges the super attack; its cooldown starts on the hit (SuperAttack.useCharge), so this returns false. */

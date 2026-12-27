@@ -63,7 +63,7 @@ public class GravityGem extends Gem {
 	private static final Map<UUID, Long> HEAVY_UNTIL = new HashMap<>();
 
 	public GravityGem() {
-		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 0x707070, 15, 52); // target loses ~104 blocks of movement in 15 s (no jumping + Slowness IV; tools/balance/cooldowns.py)
+		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 0x707070, 15, 37); // ~104 blocks lost in 15 s = 52 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	@Override

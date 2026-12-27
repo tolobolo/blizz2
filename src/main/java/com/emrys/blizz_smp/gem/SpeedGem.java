@@ -35,7 +35,7 @@ import net.minecraft.world.damagesource.DamageSource;
  */
 public class SpeedGem extends Gem {
 	public SpeedGem() {
-		super("speed_gem", "Speed Gem", ChatFormatting.YELLOW, 0xF5D020, 0, 12); // 8 blocks x 0.5 s + a sword hit up to ~17 (Strength II) = 8.5 hearts
+		super("speed_gem", "Speed Gem", ChatFormatting.YELLOW, 0xF5D020, 0, 6); // ~5 blocks (2.5) + a sword hit ignoring Protection (3) (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	private static final double STRIKE_RANGE = 8.0;
@@ -107,7 +107,8 @@ public class SpeedGem extends Gem {
 		if (!best.isEmpty()) {
 			damage = EnchantmentHelper.modifyDamage(level, best, target, source, damage);
 		}
-		if (target.hurtServer(level, source, damage)) {
+		final float hit = damage;
+		if (GemStrike.run(() -> target.hurtServer(level, source, hit))) { // ignores Protection
 			level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_STRONG,
 				SoundSource.PLAYERS, 1.0F, 1.0F);
 			if (!best.isEmpty()) {

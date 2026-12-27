@@ -37,7 +37,7 @@ public class UndeadGem extends Gem {
 
 	public UndeadGem() {
 		// 2 skeletons x ~7 shots in 10 s x ~4 damage = ~52 damage = 26 hearts
-		super("undead_gem", "Undead Gem", ChatFormatting.DARK_GREEN, 0x4F6B3A, SKELETON_SECONDS, 26);
+		super("undead_gem", "Undead Gem", ChatFormatting.DARK_GREEN, 0x4F6B3A, SKELETON_SECONDS, 3); // ~5 arrow hits ignoring Protection (~5) < the 10 s effect; minimum 3 s after the effect (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	@Override
@@ -72,7 +72,7 @@ public class UndeadGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 60; // picked by hand: 13 damage a hit each, but 20 health, no armor, easy to kill
+		return 36; // 4 zombies, ~12 hits x 13 ignoring Protection (~4.3) = 51 over the 15 s (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	@Override

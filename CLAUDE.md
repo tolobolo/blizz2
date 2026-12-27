@@ -210,13 +210,15 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     nobody chose to hit you): 5 shields circle you (item displays via `Displays`, billboard FIXED, facing outward;
     `TurtleGem.tickShells`, removed on end/gem change/death/logout/server stop); each hit from someone else with a
     direct entity (melee or projectile) that a shield could block (not tagged bypasses_shield: void daggers, true
-    fire go through) is cancelled (Fabric ALLOW_DAMAGE) and breaks one shield (shield break sound + shield item bits);
-    the wall ends when all 5 are gone. The attacker has to break them while you hit back.
+    fire go through) is cancelled (Fabric ALLOW_DAMAGE, shield block sound); only a melee hit with an axe in the attacker's
+    main hand breaks one shield (user: like a real shield; shield break sound + shield item bits); the wall ends
+    when all 5 are gone. The attacker has to break them while you hit back.
     Passive +3 hearts (was +5 for a moment; see "Passive balance"; transient MAX_HEALTH +6, health clamped when it comes off), in the off hand OR the main hand
     (`TurtleGem.passiveActive`; heart gem too: swapping to the main hand for an ability lost the hearts).
   - Heart gem (pink, `recolor_gem.py heart 325 0.75 1.1`; gem id `heart_gem`, not the `heart` book): primary = steal
-    hearts: the player/mob aimed at (3 blocks) gets max health -4 for 15 s (transient modifier, health clamped;
-    `HeartGem.tickHearts`). Secondary = +5 hearts max health for 30 s, filled at once. Passive = regeneration 1 health every 5 s
+    hearts: the player/mob aimed at (3 blocks) gets max health -6 for 30 s (user: never more than 3 hearts, longer instead; was -4 for 15 s) and you get
+    +6 max health, filled, for the same 30 s (real stealing) (transient modifier, health clamped;
+    `HeartGem.tickHearts`). Secondary = +10 hearts max health for 15 s, filled at once (was +5 for 30 s: only 17 per minute). Passive = regeneration 1 health every 5 s
     (0.2/s, off hand OR main hand; was +3 hearts like the turtle's, the user wanted its own; see "Passive balance").
   - Archer gem (brown, `recolor_gem.py archer 25 0.6 0.6`): primary = arrow rain where you look (20 blocks: entity
     via `GravityGem.findTarget(player, 20)`, else the block hit; the sky does nothing, no cooldown): 15 arrows over 2 s
@@ -324,46 +326,52 @@ Results (lead per exchange 3-5 | 6-8 hits; speed +0.76 | +1.29):
 - Buff, shadow, gravity, village, fire, void, archer, undead: not measured / weaker on purpose (see the gem notes).
 
 ### Cooldowns
-Evened out 2026-12-27 (user: the SMP uses a diamond kit; count how often an ability can be used): damage and
-healing abilities aim at ~1 per second of the whole cycle (effect + cooldown) against diamond armor + Protection
-IV. "True damage" = bypasses_armor + bypasses_enchantments (void daggers, vampire feast, true fire, defeat evil /
-blast zone): Protection IV would cut anything else to 36 %. Normal-hit abilities (strength super hit, buff dash,
-speed shadow step, archer rain), summons, heart and utility abilities were left as they were (movement/control
-can't be measured this way; summons are easy to kill).
-Rule: 1 s per heart (2 damage) of the most extra damage the primary can do, 0.5 s per block of movement it
-gives or takes away (so movement costs ~75% of damage). (Was 1.5 s / 0.75 s; the user wanted everything faster.) The cooldown counts from when the effect is over: when
-used, the item cooldown is set to effect + cooldown (`Gem(id, name, colour, particleColour, effectSeconds, cooldownSeconds)`).
-Numbers come from `tools/balance/` (vanilla physics/damage formulas; run with `python3 -I`):
-| Gem | Max power | Effect | Cooldown after |
+Formula (2026-12-27, agreed with the user): the WHOLE cycle (effect + cooldown) = the ability's TYPICAL value in
+points, 1 point = 1 s, against the SMP's kit (diamond armor + Protection IV, diamond sword Sharpness V = 10 damage):
+- damage = what really lands. True damage (bypasses_armor + bypasses_enchantments: void daggers, vampire feast,
+  true fire, defeat evil / blast zone) counts fully; gem ability hits (`GemStrike`: shadow step, buff dash, strength
+  super hit, archer rain, undead minions, village golem) ignore Protection but not armor; everything else loses
+  both (Protection IV alone = x0.36).
+- healing: 1 point per health. Movement given or taken: 0.5 per block.
+- typical, not the best case (no crit + Strength II; summons: the hits they usually land before dying).
+- minimum cycle 5 s, and at least 3 s cooldown after an effect.
+- hand-picked where it can't be measured (invisibility, afterimage, webs, no knockback, rapid fire, ice storm,
+  turtle shield wall, the fireball: it also blows up terrain).
+The cooldown counts from when the effect is over: when used, the item cooldown is set to effect + cooldown
+(`Gem(id, name, colour, particleColour, effectSeconds, cooldownSeconds)`). History: 1 s per heart of the MOST raw
+damage + 0.5 s per block (before that 1.5 s / 0.75 s); it ignored armor, so normal hits got far too long cooldowns.
+| Gem | Typical value | Effect | Cooldown after |
 |---|---|---|---|
-| Strength | push (Knockback III, power 1.5): target flies ~11.5 blocks | - | 6 s |
-| Strength secondary | super attack +27 dmg (netherite axe, crit, Sharpness V, Strength II) | - (starts on the hit) | 14 s |
-| Speed | shadow step: 8 blocks + sword hit up to ~17 (Strength II) | - | 12 s |
-| Speed secondary | afterimage 5 s: half the hits miss (picked by hand) | 5 s | 30 s |
-| Buff | dash up to 17.6 blocks + dash hit up to 20 dmg | - | 19 s |
-| Gravity | no jumping + Slowness IV (2.3 blocks/s): loses ~104 blocks (forward + all climbing) in 15 s | 15 s | 52 s |
-| Fire | true fire 10 true dmg + ~2 normal fire (Prot IV) = 12 | 5 s | 7 s |
-| Fire secondary | fireball up to 162 dmg | - (starts on firing; +15 s charge before) | 81 s |
-| Void | levitate + Slowness X 3 s: target loses sprint-jumping 7.1 x 3 + 2.8 lifted = ~24 blocks | 3 s | 12 s |
-| Void secondary | 5 daggers x 5 true dmg = 25 | - (starts after the 5th dagger; ~2 s throwing) | 23 s |
-| Vampire | feast: 6 true dmg + 6 instant healing = 12 | - | 12 s |
-| Vampire secondary | bat form: sprint-flying 21.6 blocks/s x 5 s = 108 blocks | 5 s | 54 s |
-| Shadow | blindness 10 s on whoever you hit (no damage/movement: picked by hand) | 10 s | 20 s |
-| Shadow secondary | 30 s true invisibility (picked by hand) | 30 s (or until a crit) | 40 s |
-| Turtle | Slowness IV 5 s on target (sprint 5.6 -> 2.2 blocks/s: 17 blocks) + Resistance III 5 s on you (saves 60 % of a sword crit 1.6/s: 72 dmg) | 5 s | 44 s |
-| Turtle secondary | shield wall: blocks 5 hits of up to ~17 = 85 dmg | 15 s (or until all 5 break) | 40 s |
-| Heart | steal 2 max hearts for 15 s = 4 dmg | 15 s | 2 s |
-| Heart secondary | +5 full hearts for 30 s = 10 healing | 30 s | 5 s |
-| Archer | arrow rain: max 4 hits on one target (hit immunity) x 4 = 16 dmg | 2 s | 8 s |
-| Archer secondary | rapid fire 5 s (picked by hand) | 5 s | 20 s |
-| Ice | prison 5 s: target can't run (sprint 5.6 x 5 = 28 blocks; they can break out) | 5 s | 14 s |
-| Ice secondary | ice storm 15 s: freeze (~6 dmg + slowdown) + falling ice balls (picked by hand) | 15 s | 30 s |
-| Vitality | defeat evil: 5-10 true dmg | - | 10 s |
-| Vitality secondary | blast zone: 8 x 2 dmg = 16 on one target | 8 s | 8 s |
-| Undead | 2 skeletons 10 s: ~7 shots each x ~4 = ~52 dmg | 10 s | 26 s |
-| Undead secondary | 4 zombies 15 s, 13 dmg a hit (picked by hand: easy to kill) | 15 s | 60 s |
-| Village | Regeneration III 5 s: heals ~8 (12 ticks per point) | 5 s | 3 s |
-| Village secondary | golem: 15 hits x 21.5 = 322 dmg (rule: ~160 s; kept 49, user's choice: easy to kill, short) | 15 s | 49 s |
+| Strength | push ~11.5 blocks = 6 | - | 6 s |
+| Strength secondary | super hit (ignores Protection) ~8 instead of ~1 = +7 | - (starts on the hit) | 7 s |
+| Speed | shadow step ~5 blocks (2.5) + sword hit 3 | - | 6 s |
+| Speed secondary | afterimage 5 s: half the hits miss (hand) | 5 s | 30 s |
+| Buff | dash ~12 blocks (6) + dash hit ~5 | - | 11 s |
+| Buff secondary | cobweb wall (hand) | 10 s | 20 s |
+| Gravity | no jumping + Slowness IV: ~104 blocks lost = 52 | 15 s | 37 s |
+| Gravity secondary | no knockback (hand) | 10 s | 20 s |
+| Fire | true fire 10 + ~2 normal fire = 12 | 5 s | 7 s |
+| Fire secondary | fireball (hand: breaks terrain) | - (starts on firing; +15 s charge) | 81 s |
+| Void | levitate + Slowness X: ~24 blocks lost = 12 | 3 s | 9 s |
+| Void secondary | daggers: ~4 of 5 hit x 5 true = 20 | - (after the 5th; ~2 s throwing) | 18 s |
+| Vampire | feast 6 true + 6 healing = 12 | - | 12 s |
+| Vampire secondary | bat form ~50 blocks flown = 25 | 5 s | 20 s |
+| Shadow | blindness 10 s (hand) | 10 s | 20 s |
+| Shadow secondary | 30 s true invisibility (hand) | 30 s (or until a crit) | 40 s |
+| Turtle | Slowness IV 5 s (17 blocks = 8.5) + Resistance III saves ~3 = 12 | 5 s | 7 s |
+| Turtle secondary | shield wall, only axes break it (hand) | 15 s (or 5 axe hits) | 40 s |
+| Heart | steal 3 max hearts for 30 s, you get them filled = 6 + 6 = 12 (user's limit: max 3 hearts) | 30 s | 3 s |
+| Heart secondary | +10 full hearts = 20 health | 15 s | 5 s |
+| Archer | arrow rain ~3 hits ignoring Protection = ~3 (minimum cycle 5) | 2 s | 3 s |
+| Archer secondary | rapid fire 5 s (hand) | 5 s | 20 s |
+| Ice | prison: 28 blocks = 14 | 5 s | 9 s |
+| Ice secondary | ice storm (hand) | 15 s | 30 s |
+| Vitality | defeat evil, typically 5-6 true | - | 6 s |
+| Vitality secondary | blast zone 8 x 2 true = 16 | 8 s | 8 s |
+| Undead | 2 skeletons: ~5 arrow hits = ~5 (minimum 3 s after) | 10 s | 3 s |
+| Undead secondary | 4 zombies: ~12 hits x ~4.3 = 51 | 15 s | 36 s |
+| Village | Regeneration III: ~8 healing | 5 s | 3 s |
+| Village secondary | golem: ~10 hits x ~5 = 50 | 15 s | 35 s |
 
 ### Textures
 `gem.png` is the source: 3 frames of 16x16, left to right alive, cracked, dead (orange).
@@ -404,6 +412,7 @@ Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [
   - `GemCycler`: swaps gem type
   - `Heart`: +1 life; `Lives`: PvP deaths take a life, the killer gets one
   - `SuperAttack`: strength gem's charged hit (secondary) (in memory only), doubled in `mixin/PlayerMixin`
+  - `GemStrike`: ability hits that ignore Protection (`mixin/LivingEntityMixin` on getDamageAfterMagicAbsorb)
   - `GemCommand`: `/gem get` (everyone), `/gem give`, `/gem remove`, `/gem item`, `/gem lives` (op)
 - `mixin/SlotMixin`: gems can't be put into chests or other non-player containers; none of our items into crafting grids
 - `mixin/ShulkerBoxSlotMixin`, `mixin/BundleContentsMixin`: no gems in shulker boxes / bundles

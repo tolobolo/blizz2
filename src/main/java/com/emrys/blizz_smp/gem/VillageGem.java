@@ -104,7 +104,7 @@ public class VillageGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 49; // golem: up to 15 hits x 21.5 (rule: ~160 s), kept at 49 on purpose: the user wanted a real golem
+		return 35; // golem ~10 hits x 14.5 ignoring Protection (~5) = 50 over the 15 s (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	/**

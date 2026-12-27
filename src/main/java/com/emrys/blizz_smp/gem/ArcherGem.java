@@ -66,7 +66,7 @@ public class ArcherGem extends Gem {
 
 	public ArcherGem() {
 		// at most 4 hits on one target in 2 s (hit immunity) x 4 damage = 16 = 8 hearts (tools/balance/cooldowns.py)
-		super("archer_gem", "Archer Gem", ChatFormatting.GOLD, 0x8B5A2B, RAIN_TICKS / 20, 8);
+		super("archer_gem", "Archer Gem", ChatFormatting.GOLD, 0x8B5A2B, RAIN_TICKS / 20, 3); // ~3 arrow hits ignoring Protection (~3) -> minimum cycle 5 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	/** Rain arrows never hurt the one who called them. */

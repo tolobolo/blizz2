@@ -1,6 +1,7 @@
 package com.emrys.blizz_smp.mixin;
 
 import com.emrys.blizz_smp.gem.ShadowGem;
+import com.emrys.blizz_smp.gem.GemStrike;
 import com.emrys.blizz_smp.gem.SuperAttack;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -27,7 +28,11 @@ public class PlayerMixin {
 	)
 	private boolean blizz_smp$superAttack(Entity target, DamageSource source, float damage, Operation<Boolean> original) {
 		if ((Object) this instanceof ServerPlayer player && target instanceof LivingEntity && damage > 0) {
-			damage *= SuperAttack.useCharge(player);
+			float factor = SuperAttack.useCharge(player);
+			if (factor > 1) {
+				float doubled = damage * factor;
+				return GemStrike.run(() -> original.call(target, source, doubled)); // the super hit ignores Protection
+			}
 		}
 		return original.call(target, source, damage);
 	}

@@ -19,6 +19,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Display;
@@ -36,8 +37,9 @@ import net.minecraft.world.phys.Vec3;
  *   and you get Resistance III for 5 s (the turtle master potion, split: the slowness for them, the resistance
  *   for you). A miss does nothing.
  * Secondary (shift + right-click): shield wall for 15 s (user, 2026-12-27; was 3 shields + Resistance I + thorns:
- *   thorns did nothing when nobody chose to hit you): 5 shields circle you, each one blocks a whole hit (melee or
- *   projectile, anything a real shield could block) and breaks; the attacker must break all 5 while you hit back.
+ *   thorns did nothing when nobody chose to hit you): 5 shields circle you and block every hit (melee or projectile,
+ *   anything a real shield could block); only an axe hit breaks one, like a real shield (user), so the attacker must
+ *   land 5 axe hits while you hit back.
  * Passive (off hand or main hand): +3 hearts of max health (transient MAX_HEALTH modifier).
  */
 public class TurtleGem extends Gem {
@@ -55,7 +57,7 @@ public class TurtleGem extends Gem {
 
 	public TurtleGem() {
 		// target loses 17 blocks (8.5 s) + Resistance III saves 72 damage (36 s); tools/balance/cooldowns.py
-		super("turtle_gem", "Turtle Gem", ChatFormatting.DARK_AQUA, 0x2FB59A, CURSE_SECONDS, 44);
+		super("turtle_gem", "Turtle Gem", ChatFormatting.DARK_AQUA, 0x2FB59A, CURSE_SECONDS, 7); // 17 blocks lost (8.5) + Resistance III saves ~3 = 12 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	public static void init() {
@@ -69,10 +71,16 @@ public class TurtleGem extends Gem {
 			if (shell == null || shell.shields().isEmpty()) {
 				return true;
 			}
+			ServerLevel level = player.level();
+			boolean axe = source.getDirectEntity() == source.getEntity() && source.getEntity() instanceof LivingEntity attacker
+				&& attacker.getMainHandItem().is(ItemTags.AXES);
+			if (!axe) {
+				level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
+				return false; // blocked; only an axe breaks a shield
+			}
 			Display.ItemDisplay broken = shell.shields().remove(shell.shields().size() - 1);
 			Vec3 at = broken.position();
 			broken.discard();
-			ServerLevel level = player.level();
 			level.playSound(null, at.x, at.y, at.z, SoundEvents.SHIELD_BREAK, SoundSource.PLAYERS, 1.0F, 1.0F);
 			GemParticles.send(level, new ItemParticleOption(ParticleTypes.ITEM, Items.SHIELD), at.x, at.y, at.z, 12, 0.2, 0.2, 0.2, 0.1);
 			if (shell.shields().isEmpty()) {
@@ -119,7 +127,7 @@ public class TurtleGem extends Gem {
 
 	@Override
 	protected String secondaryDescription() {
-		return "Shield wall for 15s: 5 shields, each blocks one hit";
+		return "Shield wall for 15s: blocks every hit, 5 axe hits break it";
 	}
 
 	@Override
