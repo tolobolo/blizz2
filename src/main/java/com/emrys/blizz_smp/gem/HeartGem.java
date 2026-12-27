@@ -26,11 +26,12 @@ import net.minecraft.world.phys.Vec3;
  * Primary: steal hearts: the player or mob you aim at (3 blocks, not through walls) has 2 hearts less max health
  *   for 15 s (the lost hearts are gone, not just empty: they can't be healed back until it ends). A miss does nothing.
  * Secondary (shift + right-click): +5 hearts of max health for 30 s, filled right away.
- * Passive (off hand or main hand): +3 hearts of max health, exactly like the turtle's: they come empty and
+ * Passive (off hand or main hand): regeneration, 1 health every 5 s (was: +3 hearts of max health, like the turtle's: they came empty and
  *   are lost when the gem leaves both hands (user, 2026-12-23: no filled hearts).
  */
 public class HeartGem extends Gem {
-	private static final double PASSIVE_HEALTH = 6.0;
+	private static final double PASSIVE_HEALTH = 6.0; // old passive, only still removed in passiveEnd
+	private static final int REGEN_TICKS = 100;
 	private static final double BOOST_HEALTH = 10.0;
 	private static final double STEAL_HEALTH = 4.0;
 	private static final int STEAL_SECONDS = 15;
@@ -120,7 +121,7 @@ public class HeartGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "+3 hearts (also in the main hand)";
+		return "Regeneration: 1 health every 5s (also in the main hand)";
 	}
 
 	/** Off hand OR main hand, like the turtle gem (user, 2026-12-23). */
@@ -130,11 +131,15 @@ public class HeartGem extends Gem {
 		return (is(player.getOffhandItem()) || is(player.getMainHandItem())) && !data.isDead() && !data.isCracked();
 	}
 
+	/**
+	 * Regeneration: 1 health every 5 s = 0.2/s (half of Regeneration I's 0.4/s), on top of natural healing. Was +3
+	 * hearts like the turtle's (user: give it its own). tools/balance/tune.py: combo model 53/47 (20 hp) and 57/43
+	 * (40 hp) vs a shield, the simple model a small loss; 0.25/s was already 73/27, 0.3/s 89/11.
+	 */
 	@Override
 	protected void passive(ServerPlayer player) {
-		AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
-		if (maxHealth != null && !maxHealth.hasModifier(PASSIVE_ID)) {
-			maxHealth.addTransientModifier(PASSIVE);
+		if (player.tickCount % REGEN_TICKS == 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
+			player.heal(1.0F);
 		}
 	}
 

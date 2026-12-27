@@ -1,8 +1,8 @@
 """Turn-based 1-on-1 with hit chances (the user's combo model), to balance the ice freeze passive.
 
-Turns alternate (one turn = 0.75 s). On your turn you try one attack, picked at random: crit, sweep (a normal hit)
-or knockback (sprint hit). Your chance to land it depends on the other's last attack:
-  after their crit or sweep (they stayed close): HIT_CLOSE; after their knockback hit (you were pushed away):
+Turns alternate (one turn = 0.75 s). On your turn you try one attack, picked at random: crit or knockback
+(sprint hit), half each (the sweep was removed on the user's wish). Your chance to land it depends on the other's last attack:
+  after their crit (they stayed close): HIT_CLOSE; after their knockback hit (you were pushed away):
   HIT_PUSHED; after a miss or a block: HIT_BASE.
 A frozen target is slower: the ice player's chance goes up by SLOW_BONUS x percent frozen.
 Damage per hit from shield_duel.py (netherite + Prot IV, netherite sword + Sharpness V).
@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leav
 from shield_duel import hit_damage, frost_damage  # noqa: E402
 
 TURN = 0.75
+STATS = {"tries": 0, "hits": 0}  # landed hits (blocked ones count as landed) / tries, for the hit rate
 HIT_CLOSE, HIT_PUSHED, HIT_BASE = 0.70, 0.40, 0.55
 SLOW_BONUS = 0.25
 STACKS_FULL = 6
@@ -27,13 +28,14 @@ MELT_SECONDS = 3.0
 
 
 class Fighter:
-    def __init__(self, shield=False, strength=0, ice_bonus=None, shred=None, health=20.0, extra_hp=0.0, lifesteal=0.0):
+    def __init__(self, shield=False, strength=0, ice_bonus=None, shred=None, health=20.0, extra_hp=0.0, lifesteal=0.0, regen=0.0):
+        self.regen = regen  # heart gem idea: health healed per second
         self.shield, self.strength, self.ice_bonus = shield, strength, ice_bonus
         self.shred = shred      # vitality: armor taken off per stack on the target (6 stacks max, melt like frost)
         self.hp = self.max_hp = health + extra_hp  # health: 40 = a longer fight (user); extra_hp: turtle/heart
         self.lifesteal = lifesteal  # vampire: heal this part of the damage dealt
         self.shield_ready = 0.0
-        self.last = None        # my last attack: "crit", "sweep", "knockback" or None (miss/blocked)
+        self.last = None        # my last attack: "crit", "knockback" or None (miss/blocked)
         self.stacks = 0         # frost (ice) or shred (vitality) stacks ON me
         self.frozen_by_ice = False
         self.last_frost = 0.0   # when my stacks were last refreshed
@@ -41,13 +43,15 @@ class Fighter:
 
 def turn(me, other, t, rng):
     """me attacks other at time t."""
-    kind = rng.choice(("crit", "sweep", "knockback"))
-    chance = {"crit": HIT_CLOSE, "sweep": HIT_CLOSE, "knockback": HIT_PUSHED, None: HIT_BASE}[other.last]
+    kind = rng.choice(("crit", "knockback"))
+    chance = {"crit": HIT_CLOSE, "knockback": HIT_PUSHED, None: HIT_BASE}[other.last]
+    STATS["tries"] += 1
     if me.ice_bonus is not None:
         chance += SLOW_BONUS * other.stacks / STACKS_FULL
     if rng.random() >= min(chance, 0.95):
         me.last = None
         return
+    STATS["hits"] += 1
     if other.shield and t >= other.shield_ready:
         other.shield_ready = t + 5.0  # blocked, an axe disables it
         me.last = None
@@ -86,6 +90,9 @@ def duel(a, b, rng):
         turn(me, other, t, rng)
         thaw_and_freeze_damage(a, t)
         thaw_and_freeze_damage(b, t)
+        for f in (a, b):
+            if f.regen and f.hp > 0:
+                f.hp = min(f.max_hp, f.hp + f.regen * TURN)
         if a.hp <= 0 or b.hp <= 0:
             return "tie" if a.hp <= 0 and b.hp <= 0 else ("a" if b.hp <= 0 else "b")
         order.reverse()

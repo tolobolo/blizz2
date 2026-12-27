@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
  *   you, like a Knockback III hit (power 1.5: ~11.5 blocks; knockback resistance counts). A miss does nothing.
  * Secondary (shift + right-click): super attack. The next hit (with any item) does double damage; the cooldown
  *   starts after that hit (see SuperAttack and mixin/PlayerMixin).
- * Passive (off hand): +4 attack damage (attribute, stacks with Strength potions).
+ * Passive (off hand): +2 attack damage (attribute, stacks with Strength potions).
  */
 public class StrengthGem extends Gem {
 	/** LivingEntity.knockback power; the old Knockback enchant gave 0.5 per level, so III = 1.5. */
@@ -98,7 +98,7 @@ public class StrengthGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "+4 attack damage (stacks with Strength potions)";
+		return "+2 attack damage (stacks with Strength potions)";
 	}
 
 	/**
@@ -107,7 +107,7 @@ public class StrengthGem extends Gem {
 	 * ties or near-ties with and without potions; a stone-axe crit on an unarmored player can't one-hit).
 	 */
 	private static final Identifier DAMAGE_ID = BlizzSmp.id("strength_gem_damage");
-	private static final AttributeModifier DAMAGE = new AttributeModifier(DAMAGE_ID, 4.0, AttributeModifier.Operation.ADD_VALUE); // was +2; +4 from tools/balance/tune.py (combo model 43-48 % vs shield)
+	private static final AttributeModifier DAMAGE = new AttributeModifier(DAMAGE_ID, 2.0, AttributeModifier.Operation.ADD_VALUE); // +2 = the speed passive (axe 10 vs sword 8), the measure (exchange_duel.py); +4 for a moment
 
 	@Override
 	protected void passive(ServerPlayer player) {

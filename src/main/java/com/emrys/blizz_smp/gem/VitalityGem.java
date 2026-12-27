@@ -33,9 +33,10 @@ import net.minecraft.world.phys.Vec3;
  * Primary: defeat evil: the player/mob you aim at (3 blocks) takes 5 damage + 1 per player kill it has (vanilla stat
  *   "Players Killed", counted up to 5), so 5-10, through armor (blizz_smp:defeat_evil). Mobs have no kills: 5.
  * Secondary: blast zone 5 x 5 around where you stand, 8 s: everyone else inside takes 1 heart every second.
- * Passive (off hand): armor shred: every melee hit takes 8 % of the target's armor away (max 6 stacks = 48 %); one
+ * Passive (off hand): armor shred: every melee hit takes 6 % of the target's armor away (max 4 stacks = 24 %); one
  *   stack melts every 3 s without a hit, like the ice frost. A transient ARMOR modifier on the target: their armor
- *   bar shows it, and anyone hitting them profits. tools/balance/tune.py: 12 % won the simple model clearly; 8 % = combo 38-58 %, simple a small lead.
+ *   bar shows it, and anyone hitting them profits. tools/balance/exchange_duel.py vs the speed passive: +0.62 / +2.21 per exchange of 3-5 / 6-8 hits (speed +0.76 / +1.29);
+ *   a max of 4 keeps long brawls from getting extreme (8 % x 6 was +4.43 there).
  */
 public class VitalityGem extends Gem {
 	public static final ResourceKey<DamageType> DEFEAT_EVIL = ResourceKey.create(Registries.DAMAGE_TYPE, BlizzSmp.id("defeat_evil"));
@@ -44,8 +45,8 @@ public class VitalityGem extends Gem {
 	private static final int EVIL_KILL_CAP = 5;
 	private static final int ZONE_SECONDS = 8;
 	private static final double ZONE_HALF = 2.5;
-	private static final int SHRED_MAX = 6;
-	private static final double SHRED_PER_STACK = 0.08;
+	private static final int SHRED_MAX = 4;
+	private static final double SHRED_PER_STACK = 0.06;
 	private static final int SHRED_MELT_TICKS = 60;
 	private static final Identifier SHRED_ID = BlizzSmp.id("vitality_gem_shred");
 
@@ -195,7 +196,7 @@ public class VitalityGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "Hits shred armor (-8% each, max 6, melts if you stop)";
+		return "Hits shred armor (-6% each, max 4, melts if you stop)";
 	}
 
 	@Override

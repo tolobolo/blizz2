@@ -40,13 +40,24 @@ import net.minecraft.world.phys.Vec3;
  * Secondary (shift + right-click): bat form for 5 s: you can fly (like creative flight, so vanilla clients can do
  *   it), you are invisible with a bat flying with you, Speed II, and your max health is 3 hearts while it lasts.
  *   Afterwards Slow Falling for 5 s, so the end of the flight doesn't kill you with 3 hearts.
- * Passive (off hand): lifesteal: your melee hits heal you for 30 % of the damage they really did (after armor).
+ * Passive (off hand): lifesteal: your melee hits heal you for 10 % of the damage they really did (after armor), and
+ * a combo (2 hits in a row on the same target, at most 2 s apart, without it hitting you in between) heals 1 more.
  */
 public class VampireGem extends Gem {
 	public static final ResourceKey<DamageType> FEAST = ResourceKey.create(Registries.DAMAGE_TYPE, BlizzSmp.id("vampire_feast"));
 	public static final String BAT_TAG = "blizz_smp_bat";
 	/** User: 25 % was too good (a Strength II crit attacker must still win), so 10 %; then 15 % = exactly a shield (tools/balance/shield_duel.py: ties in all 4 fights). */
-	private static final float LIFESTEAL = 0.30F; // then 30 %: tools/balance/tune.py (combo model; lifesteal stays under a shield there, more wins the simple model clearly)
+	/**
+	 * 10 % + combo heal 1: tools/balance/exchange_duel.py, measured against the speed passive (user, 2026-12-27):
+	 * +0.47 / +1.34 health per exchange of 3-5 / 6-8 hits, speed +0.76 / +1.29. Lifesteal alone is tiny in short
+	 * exchanges (30 % felt insane to the user; 8 % felt good in a real fight).
+	 */
+	private static final float LIFESTEAL = 0.10F;
+	private static final float COMBO_HEAL = 1.0F;
+	private static final int COMBO_GAP_TICKS = 40;
+	private record Combo(UUID target, int hits, long last) {
+	}
+	private static final Map<UUID, Combo> COMBOS = new HashMap<>();
 	private static final float FEAST_DAMAGE = 6.0F;
 	/** Regeneration III heals every 12 ticks: 80 ticks = 6 heals = the 3 hearts taken. */
 	private static final int FEAST_REGEN_TICKS = 80;
@@ -70,6 +81,21 @@ public class VampireGem extends Gem {
 			if (damageTaken > 0 && source.getEntity() instanceof ServerPlayer player && source.getDirectEntity() == player
 				&& entity != player && Gems.VAMPIRE_GEM.passiveActive(player)) {
 				player.heal(damageTaken * LIFESTEAL);
+				long now = player.level().getServer().getTickCount();
+				Combo combo = COMBOS.get(player.getUUID());
+				boolean second = combo != null && combo.hits() == 1 && combo.target().equals(entity.getUUID())
+					&& now - combo.last() <= COMBO_GAP_TICKS;
+				if (second) {
+					player.heal(COMBO_HEAL);
+				}
+				COMBOS.put(player.getUUID(), new Combo(entity.getUUID(), second ? 0 : 1, now));
+			}
+			// the combo target hit back: the combo is broken
+			if (entity instanceof ServerPlayer hurt && source.getEntity() != null) {
+				Combo combo = COMBOS.get(hurt.getUUID());
+				if (combo != null && combo.target().equals(source.getEntity().getUUID())) {
+					COMBOS.remove(hurt.getUUID());
+				}
 			}
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> endBatForm(handler.player));
@@ -222,7 +248,7 @@ public class VampireGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "Lifesteal: your hits heal you 30% of the damage they do";
+		return "Lifesteal 10%, 2 hits in a row heal half a heart more";
 	}
 
 	@Override

@@ -105,7 +105,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     player targets. (Was Weakness II for 15 s for a moment on 2026-12-23: 90 s cooldown, the user swapped it.) Secondary (was the primary until 2026-12-23) =
     super attack: shift + right-click charges it, the next melee hit with any item does double damage (main target
     only, not the sweep); the secondary cooldown starts after that hit (`Gem.startSecondaryCooldown`); the charge is
-    lost if the gem is cracked/dead. Passive +4 attack damage (was +2; see "Passive balance"; transient ATTACK_DAMAGE modifier, NOT the Strength
+    lost if the gem is cracked/dead. Passive +2 attack damage (= the speed passive, the balance measure; +4 for a moment; see "Passive balance"; transient ATTACK_DAMAGE modifier, NOT the Strength
     effect: effects don't stack, so a Strength II potion made the gem useless; was Strength II = +6. +2 = about a shield:
     `tools/balance/shield_duel.py`). Shows a Strength icon (`Gem.keepStat`: a fake effect sent only to the player's
     client, infinite time, changes nothing; the user found an invisible stat felt weak).
@@ -197,10 +197,11 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     Speed II (doesn't change flight speed), a NoAI invulnerable bat (tag `blizz_smp_bat`) moved onto the player each
     tick, max health cut to 6 (transient MAX_HEALTH modifier). Ends after 5 s / death / gem change, and on logout +
     server stop (`ServerPlayConnectionEvents.DISCONNECT`, SERVER_STOPPING) so nobody keeps the flight; then Slow
-    Falling 5 s (falling with 3 hearts would kill). Passive = lifesteal 30 % of melee damage really dealt (see "Passive balance"; history:
+    Falling 5 s (falling with 3 hearts would kill). Passive = lifesteal 10 % of melee damage really dealt + a combo (2 hits in a row on the same target, <= 2 s
+    apart, it didn't hit you in between) heals 1 more (`COMBOS`, in memory) (see "Passive balance"; history:
     (Fabric AFTER_DAMAGE, direct entity = the player). Math said 25 % (Strength II = +50 % damage = the same health
     swing as 50 % lifesteal, halved for wasted healing); the user found 25 % too good (someone critting you with
-    Strength II must still win), so 10 %; then 15 % (simple model: exactly a shield); then 30 % (combo model)).
+    Strength II must still win), so 10 %; then 15 % (simple model: exactly a shield); then 30 % (combo model: the user found it insane; 8 % felt good in a real fight), then 10 % + combo heal).
   - Turtle gem (teal, `recolor_gem.py turtle 165 0.8 0.9`): primary = turtle master split: the player/mob aimed at
     (3 blocks, `GravityGem.findTarget`; a miss does nothing) gets Slowness IV 5 s, you get Resistance III 5 s.
     Secondary = shell 15 s: 3 shields circle you (item displays via `Displays`, billboard FIXED, facing outward;
@@ -211,8 +212,8 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     (`TurtleGem.passiveActive`; heart gem too: swapping to the main hand for an ability lost the hearts).
   - Heart gem (pink, `recolor_gem.py heart 325 0.75 1.1`; gem id `heart_gem`, not the `heart` book): primary = steal
     hearts: the player/mob aimed at (3 blocks) gets max health -4 for 15 s (transient modifier, health clamped;
-    `HeartGem.tickHearts`). Secondary = +5 hearts max health for 30 s, filled at once. Passive = +3 hearts exactly like the
-    turtle's (empty when they come, off hand OR main hand; the user first had them filled, then didn't want that).
+    `HeartGem.tickHearts`). Secondary = +5 hearts max health for 30 s, filled at once. Passive = regeneration 1 health every 5 s
+    (0.2/s, off hand OR main hand; was +3 hearts like the turtle's, the user wanted its own; see "Passive balance").
   - Archer gem (brown, `recolor_gem.py archer 25 0.6 0.6`): primary = arrow rain where you look (20 blocks: entity
     via `GravityGem.findTarget(player, 20)`, else the block hit; the sky does nothing, no cooldown): 15 arrows over 2 s
     in a 3-block circle from 12 blocks up (`ArcherGem.tickArcher`), owned by you, never hurt you (Fabric
@@ -251,9 +252,9 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     everyone else inside takes 2 damage (defeat_evil) every second (`VitalityGem.tickVitality`); its edge shows
     gold swirls (exception to "particles only on primaries", like the ice storm's snow, so people see it).
     Passive = armor shred: every melee hit (AFTER_DAMAGE, direct entity = the player, not blocked) adds a stack on
-    the target (max 6), each -8 % armor (transient ARMOR ADD_MULTIPLIED_TOTAL modifier on the target: their armor
+    the target (max 4), each -6 % armor (transient ARMOR ADD_MULTIPLIED_TOTAL modifier on the target: their armor
     bar shows it, anyone hitting them profits); one stack melts every 3 s without a hit (user: like the ice frost).
-    8 % (was 12 %: won the simple model clearly), see "Passive balance".
+    6 % x max 4 (was 12 % x 6, then 8 % x 6), see "Passive balance".
   - Undead gem (dark green, `recolor_gem.py undead 100 0.5 0.55`): primary = 2 skeletons with bows for 10 s; secondary
     = 4 zombies for 15 s with netherite swords Sharpness V (user: "max damage sword"; ~13 damage a hit; 60 s cooldown
     by hand: 20 health, no armor). Both via `Minions` (like the village golem: target = who hit the owner / whom the
@@ -299,23 +300,25 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
 - Not decided yet: more gem types, crafting recipes.
 
 ### Passive balance (2026-12-27)
-Goal: each passive about as good as a shield (the off hand slot it takes). Tools in `tools/balance/`:
-- `combo_duel.py` = the MAIN measure (user's model, closest to real fights): turns of 0.75 s, random crit / sweep /
-  knockback, hit chance 70 % after the other's crit or sweep, 40 % after their knockback hit, 55 % after a miss;
-  shield blocks one landed hit then is gone 5 s; 20,000 random fights.
-- `shield_duel.py` = the simple check: both hit every 0.625 s, every hit lands, shield blocks one hit per 5 s;
-  4 fixed fights (with/without Strength II potions, with/without crits). A passive must not win it clearly.
-- `tune.py`: both models at 20 health and at 40 (a longer fight, user's idea; build-up passives gain, flat ones lose).
-Results (combo gem/shield at 20 hp | 40 hp):
-- Ice frost 10 %: 48/52 | 82/18, simple 1 win 1 tie 2 losses. GOOD (user's verdict), keep it.
-- Vitality shred 8 %/stack: 38/62 | 58/42, simple small lead (12 % won the simple model by ~5 health every time).
-- Strength +4: 43/57 | 48/52, simple small lead (+2 was 19/81 in combo).
-- Vampire 30 %: ~20/80, simple small lead. Lifesteal stays under a shield in the combo model (misses = less
-  healing); 45 % was still 33/67 but won the simple model clearly. Maybe give it something else later.
-- Turtle +5 hearts: 45/55 | 10/90 (flat health counts less in long fights). Heart gem passive still +3 (user only
-  asked for turtle).
-- Speed (axe at sword speed = sword +2) not retuned yet; buff, shadow, gravity, village, fire, void, archer, undead:
-  not measured / weaker on purpose (see the gem notes).
+MEASURE = the speed passive (axe at sword speed = sword +2 damage = strength +2): the user tested it, finds it
+cool, and it's about what an off hand item should give. Every passive should give about what it gives.
+(Before: "as good as a shield". Dropped: the models can't count movement around a blocking player, so the shield
+came out far too strong and needed e.g. 30 % lifesteal to match.)
+Tools in `tools/balance/` (run with `python3 -I`):
+- `exchange_duel.py` = the MAIN model (user's picture of real PvP): a fight is many exchanges of 3-5 landed hits
+  (also tried 6-8 = long brawls), combos capped at 2 hits then the other hits back, 15 % misses, 35 % crits; both
+  heal between exchanges; stacks melt 2 between. Measure: health lead per exchange vs a player without passive
+  (`lead()`). Speed: +0.76 (3-5 hits) / +1.29 (6-8).
+- `shield_duel.py` (simple: every hit lands, like a cobweb fight) and `combo_duel.py` (turns with 55 % hit chance,
+  no sweep since 2026-12-27; too many misses for real fights) = older checks; `tune.py` runs both vs a shield.
+Results (lead per exchange 3-5 | 6-8 hits; speed +0.76 | +1.29):
+- Strength +2: same as speed by definition.
+- Vampire 10 % + combo heal 1: +0.47 | +1.34 (lifesteal alone 10 %: +0.17 | +0.36).
+- Vitality 6 % x max 4: +0.62 | +2.21. Build-up passives jump in long exchanges (8 % x 6: +0.93 | +4.43).
+- Ice frost 10 %: +0.27 | +2.06. GOOD (user's verdict from real fights), keep it.
+- Heart regeneration 0.2/s: +0.45 | +0.88 (0.3/s was far too strong in the combo model).
+- Turtle +5 hearts: ~0 (healing between exchanges hides extra hearts; can't be measured, decide by feel).
+- Buff, shadow, gravity, village, fire, void, archer, undead: not measured / weaker on purpose (see the gem notes).
 
 ### Cooldowns
 Rule: 1 s per heart (2 damage) of the most extra damage the primary can do, 0.5 s per block of movement it

@@ -31,6 +31,8 @@ def simple(passive, crit, pots, health):
             hg = min(max_g, hg + dealt * passive.get("lifesteal", 0.0))
             stacks = min(6, stacks + 1)
         hg -= hit_damage(s, crit)
+        if hg > 0:
+            hg = min(max_g, hg + passive.get("regen", 0.0) * SWING)
         if "ice_bonus" in passive and stacks >= 6 and int(t / 2) != int((t + SWING) / 2):
             hs -= 0.36
         if hs <= 0 or hg <= 0:
@@ -56,6 +58,8 @@ CANDIDATES = {
     "vitality": [(f"vitality shred {p:.0%}", {"shred": p}) for p in (0.04, 0.06, 0.08, 0.10, 0.12)],
     "strength": [(f"strength +{v}", {"strength": v}) for v in (2, 3, 4, 5)],
     "vampire": [(f"vampire {v:.0%}", {"lifesteal": v}) for v in (0.15, 0.25, 0.35, 0.45)],
+    # Regeneration I heals 1 health every 50 ticks = 0.4/s, II every 25 = 0.8/s, III every 12 = 1.67/s
+    "heart": [(f"heart regen {v:.2f}/s", {"regen": v}) for v in (0.2, 0.3, 0.4, 0.5, 0.6, 0.8)],
     "turtle": [(f"turtle +{v / 2:g} hearts", {"extra_hp": v}) for v in (6, 8, 10, 12)],
 }
 
