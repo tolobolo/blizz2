@@ -1,6 +1,10 @@
 package com.emrys.blizz_smp.gem;
 
 import com.emrys.blizz_smp.BlizzSmp;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.InteractionResult;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -21,9 +25,8 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -34,7 +37,7 @@ import org.jspecify.annotations.Nullable;
  *   FASTER: they land after ~3 ticks, and tapping jump gives the sprint-jump boost on every landing: 8.5 blocks/s
  *   instead of 7.1. Slowness doesn't help, the boost isn't affected by it. See tools/balance/cooldowns.py.)
  * Secondary (shift + right-click): no knockback at all (also from explosions) for 10 s.
- * Passive (off hand): +0.2 knockback resistance = half of a full netherite set (4 x 0.1),
+ * Passive (off hand): no fall damage, and +0.2 knockback resistance = half of a full netherite set (4 x 0.1),
  *   so diamond armor + this gem is halfway between diamond and netherite.
  */
 public class GravityGem extends Gem {
@@ -106,7 +109,7 @@ public class GravityGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "Less knockback";
+		return "No fall damage, less knockback";
 	}
 
 	@Override
@@ -142,16 +145,117 @@ public class GravityGem extends Gem {
 		return findTarget(player, RANGE);
 	}
 
-	/** The living entity under the crosshair within range blocks (not through walls), or null. */
+	/** Player -> the living entity they just hit with a melee attack, and the server tick. In memory. */
+	private record LastHit(LivingEntity target, long tick) {
+	}
+	private static final Map<UUID, LastHit> LAST_HIT = new HashMap<>();
+
+	/**
+	 * Remember melee hits: the client sends the attack packet just before the punch packet (= the primary), and it
+	 * decided the hit with what IT saw. The server's own raycast below often missed moving targets (the server sees
+	 * them a little elsewhere: ping + interpolation), so "I hit him and nothing happened". A real hit now always counts.
+	 */
+	public static void init() {
+		// passive: no fall damage (user's choice; only real falls: ender pearl landings still hurt, pearls get limited)
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+			!(entity instanceof ServerPlayer player && source.is(DamageTypes.FALL) && Gems.GRAVITY_GEM.passiveActive(player)));
+		AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+			if (player instanceof ServerPlayer serverPlayer && entity instanceof LivingEntity living) {
+				LAST_HIT.put(serverPlayer.getUUID(), new LastHit(living, serverPlayer.level().getServer().getTickCount()));
+			}
+			return InteractionResult.PASS;
+		});
+	}
+
+	/**
+	 * The living entity the player aims at within range blocks (not through walls), or null: the one they hit in the
+	 * last 2 ticks if it is within range (+1 for lag), else the one under the crosshair on the server.
+	 */
 	static @Nullable LivingEntity findTarget(ServerPlayer player, double range) {
+		LastHit hit = LAST_HIT.remove(player.getUUID());
+		String why;
+		if (hit == null) {
+			why = "no melee hit";
+		} else {
+			long age = player.level().getServer().getTickCount() - hit.tick();
+			double dist = Math.sqrt(hit.target().getBoundingBox().distanceToSqr(player.getEyePosition()));
+			if (age <= 2 && hit.target().isAlive() && hit.target().level() == player.level() && dist <= range + 1) {
+				BlizzSmp.LOGGER.info("[gem debug] {} target {} from melee hit ({} ticks ago, {} blocks)",
+					player.getPlainTextName(), hit.target().getPlainTextName(), age, String.format("%.2f", dist));
+				return hit.target();
+			}
+			why = String.format("melee hit %s not used (%d ticks ago, %.2f blocks, range %.1f, alive %b)",
+				hit.target().getPlainTextName(), age, dist, range, hit.target().isAlive());
+		}
+		LivingEntity target = raycastTarget(player, range);
+		BlizzSmp.LOGGER.info("[gem debug] {} {}; raycast {} blocks -> {}", player.getPlainTextName(), why,
+			range, target == null ? "nothing" : target.getPlainTextName());
+		return target;
+	}
+
+	/** Gem primaries see every target's hitbox this much bigger on each side (a player: 1.6 wide instead of 0.6). */
+	private static final double AIM_MARGIN = 0.5;
+
+	/**
+	 * Server aim check with bigger hitboxes (+AIM_MARGIN on every side, user's wish: exact 0.6-wide hitboxes made
+	 * primaries miss moving players at 3 blocks). Range is to the real body (+ the margin), never through walls
+	 * (blocks in the way of the crosshair and line of sight eye to eye). Nearest along the crosshair wins.
+	 */
+	private static @Nullable LivingEntity raycastTarget(ServerPlayer player, double range) {
 		Vec3 from = player.getEyePosition();
-		Vec3 to = from.add(player.getLookAngle().scale(range));
-		Vec3 blockHit = player.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
-		EntityHitResult hit = ProjectileUtil.getEntityHitResult(player, from, blockHit,
-			player.getBoundingBox().expandTowards(blockHit.subtract(from)).inflate(1.0),
-			e -> e instanceof LivingEntity && e != player && !e.isSpectator() && e.isPickable(),
-			from.distanceToSqr(blockHit));
-		return hit != null && hit.getEntity() instanceof LivingEntity living ? living : null;
+		Vec3 look = player.getLookAngle();
+		double reach = range + AIM_MARGIN;
+		Vec3 to = from.add(look.scale(reach));
+		double blockDist = player.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
+			.getLocation().distanceTo(from);
+		LivingEntity best = null;
+		double bestDist = Double.MAX_VALUE;
+		for (LivingEntity e : player.level().getEntitiesOfClass(LivingEntity.class,
+			player.getBoundingBox().expandTowards(look.scale(reach)).inflate(AIM_MARGIN + 1.0),
+			e -> e != player && e.isAlive() && !e.isSpectator() && e.isPickable())) {
+			AABB box = e.getBoundingBox().inflate(AIM_MARGIN);
+			double dist;
+			if (box.contains(from)) {
+				dist = 0;
+			} else {
+				var hit = box.clip(from, to);
+				if (hit.isEmpty()) {
+					continue;
+				}
+				dist = hit.get().distanceTo(from);
+			}
+			if (dist <= blockDist && dist < bestDist && Math.sqrt(e.getBoundingBox().distanceToSqr(from)) <= reach
+				&& player.hasLineOfSight(e)) {
+				best = e;
+				bestDist = dist;
+			}
+		}
+		if (best == null) {
+			logNearestMiss(player, range);
+		}
+		return best;
+	}
+
+	/** Debug: the nearest living entity around a miss, how far away and how far off the crosshair. */
+	private static void logNearestMiss(ServerPlayer player, double range) {
+		Vec3 from = player.getEyePosition();
+		LivingEntity nearest = null;
+		double nearestDist = Double.MAX_VALUE;
+		for (LivingEntity e : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(range + 3),
+			e -> e != player && e.isAlive() && !e.isSpectator())) {
+			double d = Math.sqrt(e.getBoundingBox().distanceToSqr(from));
+			if (d < nearestDist) {
+				nearest = e;
+				nearestDist = d;
+			}
+		}
+		if (nearest != null) {
+			Vec3 toCenter = nearest.getBoundingBox().getCenter().subtract(from).normalize();
+			double angle = Math.toDegrees(Math.acos(Math.clamp(toCenter.dot(player.getLookAngle()), -1.0, 1.0)));
+			BlizzSmp.LOGGER.info("[gem debug] {} miss: nearest {} {} blocks away (body), {} degrees off the crosshair, line of sight {}",
+				player.getPlainTextName(), nearest.getPlainTextName(), String.format("%.2f", nearestDist),
+				String.format("%.0f", angle), player.hasLineOfSight(nearest));
+		}
 	}
 
 	@Override

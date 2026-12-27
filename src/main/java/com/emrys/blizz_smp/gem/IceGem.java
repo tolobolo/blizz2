@@ -7,7 +7,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.emrys.blizz_smp.BlizzSmp;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -27,18 +32,19 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Light blue gem. Primary: ice prison: the player/mob you touch (2 blocks, crosshair) and you are boxed in together
- *   for 5 s: packed ice walls, roof and floor around a 3 x 3 x 3 room (only into air blocks). Breakable (no drops);
+ * Light blue gem. Primary: ice prison: the player/mob you hit (3 blocks) and you are boxed in together
+ *   for 5 s: packed ice walls, roof and floor around a 5 x 5 x 3 room (only into air blocks). Breakable (no drops);
  *   the rest is removed after 5 s / on server stop. A cage fight: nobody runs away.
  * Secondary (shift + right-click): ice storm for 15 s around you (5 blocks, moves with you, snow falls in it): everyone else in it
  *   freezes like in powder snow (frost on the screen, slower, then 1 damage every 2 s once fully frozen; leather
  *   armor protects, like vanilla), and ice balls rain down in it (4 a second, from 8 blocks up). The storm's ice
- *   balls never hurt you and do normal ice ball damage (the passive's bow damage is only for thrown ones).
- * Passive (off hand):
- * - your ice balls hit like a fully charged bow arrow (no enchantments): 6 damage + the crit bonus 0-4, so 6-10
- *   (vanilla AbstractArrow: speed 3 x base 2 = 6, crit adds random(6 / 2 + 2)); a normal ice ball does 2.
- *   mixin/IceBallMixin.
- * - every kill (any player or mob) drops 0-5 ice balls where it died, like loot.
+ *   balls never hurt you and do normal ice ball damage.
+ * Passive (off hand): frost hits (replaced "ice balls hit like a bow + kills drop ice balls"): every melee hit adds a
+ *   frost stack to the target (max 6; a stack melts every 3 s without a new hit). The vanilla frost follows the stacks
+ *   (ticksFrozen = stacks / 6 of fully frozen: frost on the screen, up to -50 % speed); at 6 stacks it is fully frozen:
+ *   vanilla's 1 freeze damage every 2 s, and your hits also do 10 % of their attack damage as frost damage
+ *   (blizz_smp:frost, through armor, Protection still counts). Leather armor protects (vanilla canFreeze).
+ *   Balanced in tools/balance/combo_duel.py (the user's combo model with hit chances: 10 % = a shield).
  */
 public class IceGem extends Gem {
 	public static final String STORM_TAG = "blizz_smp_ice_storm";
@@ -51,7 +57,7 @@ public class IceGem extends Gem {
 	/** Players with the storm -> server tick when it ends. In memory. */
 	private static final Map<UUID, Long> STORMS = new HashMap<>();
 	private static final int PRISON_SECONDS = 5;
-	private static final double PRISON_RANGE = 2.0;
+	private static final double PRISON_RANGE = 3.0; // normal hit range (was 2 + feet max 2 apart: most real hits failed)
 	/** Ice blocks of a prison, removed at removeAt (server tick) if still packed ice. In memory. */
 	private record Prison(ServerLevel level, List<BlockPos> blocks, long removeAt) {
 	}
@@ -149,48 +155,73 @@ public class IceGem extends Gem {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
 			!(source.getDirectEntity() != null && source.getDirectEntity().entityTags().contains(STORM_TAG)
 				&& source.getEntity() == entity));
-		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-			if (source.getEntity() instanceof ServerPlayer killer && killer != entity && Gems.ICE_GEM.passiveActive(killer)) {
-				int count = killer.getRandom().nextInt(6); // 0-5
-				if (count == 0) {
-					return;
-				}
-				ItemStack balls = new ItemStack(Items.ICE_BALL, count);
-				entity.spawnAtLocation(killer.level(), balls); // dropped like loot where it died (user's wish)
+		// passive: frost hits (melee only: the direct entity is the player; never from our own frost damage)
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+			if (blocked || source.is(FROST) || !(source.getEntity() instanceof ServerPlayer player) || source.getDirectEntity() != player
+				|| entity == player || !entity.isAlive() || !Gems.ICE_GEM.passiveActive(player) || !entity.canFreeze()) {
+				return;
 			}
+			ServerLevel level = player.level();
+			Frost frost = FROST_STACKS.get(entity.getUUID());
+			int stacks = frost == null ? 0 : frost.stacks();
+			if (stacks >= FROST_MAX && baseDamage > 0) {
+				DamageSource bite = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(FROST), null, player);
+				entity.hurtServer(level, bite, baseDamage * FROZEN_BONUS);
+			}
+			FROST_STACKS.put(entity.getUUID(), new Frost(entity, Math.min(FROST_MAX, stacks + 1), level.getServer().getTickCount()));
 		});
 	}
 
-	/** IceBallMixin: the damage of an ice ball hit. */
-	public static int iceBallDamage(IceBall ball, int damage) {
-		if (ball.getOwner() instanceof ServerPlayer owner && Gems.ICE_GEM.passiveActive(owner)
-			&& !ball.entityTags().contains(STORM_TAG)) {
-			int arrow = 6; // full bow: ceil(3.0 x 2.0)
-			return arrow + owner.getRandom().nextInt(arrow / 2 + 2);
+	public static final ResourceKey<DamageType> FROST = ResourceKey.create(Registries.DAMAGE_TYPE, BlizzSmp.id("frost"));
+	private static final int FROST_MAX = 6;
+	private static final int FROST_MELT_TICKS = 60;
+	private static final float FROZEN_BONUS = 0.10F;
+
+	/** Frost stacks on an entity, and the server tick they last changed. In memory. */
+	private record Frost(LivingEntity entity, int stacks, long changed) {
+	}
+	private static final Map<UUID, Frost> FROST_STACKS = new HashMap<>();
+
+	/** Every server tick: stacks melt one every 3 s; the vanilla frost is held at stacks / 6 of fully frozen. */
+	public static void tickFrost(MinecraftServer server) {
+		long now = server.getTickCount();
+		FROST_STACKS.replaceAll((id, frost) -> now - frost.changed() >= FROST_MELT_TICKS
+			? new Frost(frost.entity(), frost.stacks() - 1, now) : frost);
+		FROST_STACKS.values().removeIf(frost -> frost.stacks() <= 0 || !frost.entity().isAlive() || frost.entity().isRemoved());
+		for (Frost frost : FROST_STACKS.values()) {
+			LivingEntity entity = frost.entity();
+			if (!entity.canFreeze()) {
+				continue; // put on leather: vanilla thaws it
+			}
+			int required = entity.getTicksRequiredToFreeze();
+			// +2: vanilla takes 2 off every tick outside powder snow; at 6 stacks this is over the line = fully frozen
+			int wanted = frost.stacks() * required / FROST_MAX + 2;
+			if (entity.getTicksFrozen() < wanted) {
+				entity.setTicksFrozen(wanted);
+			}
 		}
-		return damage;
 	}
 
 	@Override
 	protected String primaryDescription() {
-		return "Lock the one you touch and you in an ice prison, 5s";
+		return "Lock the one you hit and you in an ice prison, 5s";
 	}
 
 	@Override
 	protected boolean primary(ServerPlayer player) {
 		LivingEntity target = GravityGem.findTarget(player, PRISON_RANGE);
-		if (target == null || target.position().subtract(player.position()).horizontalDistance() > 2.0) {
+		if (target == null || target.position().subtract(player.position()).horizontalDistance() > 4.5) {
 			return false; // a miss costs nothing
 		}
 		ServerLevel level = player.level();
-		// room: 3 x 3 x 3 around the midpoint (both are within 1 block of it), shell one block outside it
+		// room: 5 x 5 wide, 3 high around the midpoint (both are within ~2 blocks of it), shell one block outside it
 		Vec3 mid = player.position().add(target.position()).scale(0.5);
 		BlockPos center = BlockPos.containing(mid.x, Math.min(player.getY(), target.getY()), mid.z);
 		List<BlockPos> blocks = new ArrayList<>();
-		for (int dx = -2; dx <= 2; dx++) {
-			for (int dz = -2; dz <= 2; dz++) {
+		for (int dx = -3; dx <= 3; dx++) {
+			for (int dz = -3; dz <= 3; dz++) {
 				for (int dy = -1; dy <= 3; dy++) {
-					boolean shell = Math.abs(dx) == 2 || Math.abs(dz) == 2 || dy == -1 || dy == 3;
+					boolean shell = Math.abs(dx) == 3 || Math.abs(dz) == 3 || dy == -1 || dy == 3;
 					BlockPos pos = center.offset(dx, dy, dz);
 					if (shell && level.getBlockState(pos).isAir()) {
 						level.setBlockAndUpdate(pos, Blocks.PACKED_ICE.defaultBlockState());
@@ -203,7 +234,7 @@ public class IceGem extends Gem {
 		Vec3 at = target.position().add(0, target.getBbHeight() / 2, 0);
 		colorParticles(level, at, 20, 0.4, 0.6);
 		GemParticles.send(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()),
-			mid.x, center.getY() + 1.5, mid.z, 60, 1.5, 1.2, 1.5, 0.0);
+			mid.x, center.getY() + 1.5, mid.z, 90, 2.5, 1.2, 2.5, 0.0);
 		level.playSound(null, center, SoundEvents.ICE_BALL_THROW, SoundSource.PLAYERS, 1.0F, 0.5F);
 		level.playSound(null, center, SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.0F, 0.8F);
 		if (target instanceof ServerPlayer hit) {
@@ -240,11 +271,11 @@ public class IceGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "Ice balls hit like a full bow shot, kills drop 0-5 ice balls";
+		return "Hits freeze: 6 hits = frozen (slow, freeze damage, your hits +10% frost)";
 	}
 
 	@Override
 	protected void passive(ServerPlayer player) {
-		// nothing every tick: IceBallMixin and the AFTER_DEATH listener check passiveActive
+		// nothing every tick: the AFTER_DAMAGE listener in init() checks passiveActive
 	}
 }

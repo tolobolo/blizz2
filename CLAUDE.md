@@ -79,7 +79,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     left-click press (air, mob or block, after the attack/start-mining packet), never for right-click.
   - **Secondary**: SHIFT + right-click with the gem in the main hand (`Gem.use`, UseItemCallback; returns CONSUME =
     no arm swing). Own cooldown (`secondaryEffectSeconds` + `secondaryCooldownSeconds`, in memory, action bar only).
-    Optional: all but speed have one; the others say "none yet" (user: add them when ideas come).
+    Optional (every gem has one now); without one the tooltip says "none yet".
     The primary can be missing too (`hasPrimary` false; no gem uses that right now): left-click does nothing, tooltip "none yet".
     Plain right-click does nothing.
   - **Passive** (was called "secondary" before): ONLY active while the gem is in the off hand.
@@ -107,9 +107,16 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     only, not the sweep); the secondary cooldown starts after that hit (`Gem.startSecondaryCooldown`); the charge is
     lost if the gem is cracked/dead. Passive +2 attack damage (transient ATTACK_DAMAGE modifier, NOT the Strength
     effect: effects don't stack, so a Strength II potion made the gem useless; was Strength II = +6. +2 = about a shield:
-    `tools/balance/shield_duel.py`).
-  - Speed gem (yellow): primary Haste V for 15 s, passive +7 % speed (transient MOVEMENT_SPEED modifier, same
-    operation as the Speed effect, so it stacks with Speed potions; was Speed I = +20 %, cut to a third like strength).
+    `tools/balance/shield_duel.py`). Shows a Strength icon (`Gem.keepStat`: a fake effect sent only to the player's
+    client, infinite time, changes nothing; the user found an invisible stat felt weak).
+  - Speed gem (yellow): primary = mark and recall (user's idea; was Haste V): left-click the player/mob you hit
+    (`GravityGem.findTarget`) marks it and the spot it stands on (no cooldown yet; yellow sparks over it and on the
+    spot); the next left-click within 8 s teleports it back to that spot (`teleportTo`, fall distance reset; fails if
+    dead/other dimension/more than 32 blocks away), then the cooldown starts; an unused mark also starts it
+    (`SpeedGem.tickSpeed`, in memory). Secondary = afterimage 5 s (+30 s by hand): every hit from a player, mob or
+    projectile has a 50 % chance to miss (Fabric ALLOW_DAMAGE, breeze sound on a dodge). Passive = axes swing as fast as swords (transient ATTACK_SPEED ADD_VALUE modifier of 1.6 - the axe's own speed,
+    only while an axe is in the main hand; netherite axe at 1.6/s = a sword with +2 damage = the strength passive,
+    plus shield disabling every hit; no sweep). Was Speed I, then +7 % movement speed for a moment.
   - Buff gem (white): primary = dash forward where you look (fall distance reset). Every living entity the player
     passes through during the dash (0.75 s) is hit once, like by a netherite spear at that speed: 1 + relative speed
     (blocks/s, from `getKnownSpeed`) x 1.2, needs >= 4.6 blocks/s, damage type `minecraft:spear`, capped at 20
@@ -128,7 +135,8 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     only applies while jump is held, they land after ~3 ticks and get the +0.2 sprint-jump boost each time: 8.5
     blocks/s vs 7.1 normal); Slowness doesn't fix that (the user's first idea), no jumping does (5.7 blocks/s).
     Secondary = no knockback (knockback + explosion knockback resistance +1) for 10 s, + 20 s cooldown (by hand).
-    Passive +0.2 knockback resistance = half a full netherite set (netherite 0.1/piece, diamond 0).
+    Passive: no fall damage (Fabric ALLOW_DAMAGE, damage type `fall` only: pearl landings still hurt; added because
+    the passive was the weakest) + 0.2 knockback resistance = half a full netherite set (netherite 0.1/piece, diamond 0).
   - Fire gem (orange, = gem.png's own colour): primary = true fire: the player/mob aimed at (3 blocks, not through
     walls, `GravityGem.findTarget`; a miss does nothing) burns 5 s: 1 damage every 0.5 s with damage type
     `blizz_smp:true_fire` (tagged bypasses_armor + bypasses_cooldown + bypasses_shield, NOT is_fire, so Fire
@@ -192,7 +200,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     Falling 5 s (falling with 3 hearts would kill). Passive = lifesteal 10 % of melee damage really dealt
     (Fabric AFTER_DAMAGE, direct entity = the player). Math said 25 % (Strength II = +50 % damage = the same health
     swing as 50 % lifesteal, halved for wasted healing); the user found 25 % too good (someone critting you with
-    Strength II must still win), so 10 %.
+    Strength II must still win), so 10 %; then 15 % (`tools/balance/shield_duel.py`: exactly a shield, ties in all 4 fights).
   - Turtle gem (teal, `recolor_gem.py turtle 165 0.8 0.9`): primary = turtle master split: the player/mob aimed at
     (3 blocks, `GravityGem.findTarget`; a miss does nothing) gets Slowness IV 5 s, you get Resistance III 5 s.
     Secondary = shell 15 s: 3 shields circle you (item displays via `Displays`, billboard FIXED, facing outward;
@@ -217,19 +225,35 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     power from the use time). (The passive was 4x bow + crossbow self-reload for a moment: the user found it too
     much.) Vanilla clients still animate the pull/charge at normal speed; the server decides the shot. Both bows and
     crossbows on purpose (user: an ability for only one of them felt weird). Power shot = maybe later.
-  - Ice gem (light blue, `recolor_gem.py ice 195 0.45 1.3`): primary = ice prison: the player/mob you touch
-    (`findTarget(player, 2)`, feet max 2 blocks apart; a miss does nothing) and YOU are boxed in together for 5 s
-    (user: a cage fight): packed ice shell around a 3 x 3 x 3 room centred between you (walls, roof, floor; only into
+  - Ice gem (light blue, `recolor_gem.py ice 195 0.45 1.3`): primary = ice prison: the player/mob you hit
+    (`findTarget(player, 3)`; was 2 blocks + feet max 2 apart: most real hits failed) and YOU are boxed in together for 5 s
+    (user: a cage fight): packed ice shell around a 5 x 5 wide, 3 high room centred between you (was 3 x 3) (walls, roof, floor; only into
     air blocks). Breakable, never drops (Fabric PlayerBlockBreakEvents.BEFORE: silk touch would give free ice); the
     rest removed after 5 s / on server stop (`IceGem.tickPrisons` / `removeAll`, only blocks still packed ice).
     Secondary = ice storm 15 s (+30 s cooldown by hand), 5 blocks around you (was 3) and moving with you (`IceGem.tickStorms`):
     every other living entity inside (`canFreeze`: leather armor protects) gets +8 freeze ticks per tick (vanilla takes
     2 off outside powder snow, so +6 net: fully frozen in ~1.2 s, 3x powder snow (was +4 = like powder snow; user wanted it quicker): frost overlay, slowdown, then vanilla's 1 freeze damage
     every 2 s), capped at required + 2 so it stays fully frozen; one ice ball every 3 ticks falls from 8 blocks up at a
-    random spot in the circle, snow falls in it (snowflake + snowball item particles, the user's wish) (tag `blizz_smp_ice_storm`: normal ice ball damage, never hurts you, removed on load). Passive: your ice balls (vanilla `IceBall`, normally ceil(speed x 1.3) = 2 damage) hit like a fully
-    charged bow arrow without enchantments: 6 + crit bonus random(0-4) (`mixin/IceBallMixin` on `getDamage`, owner
-    = the thrower), and every kill (players and mobs, Fabric AFTER_DEATH, killer = the source's causing entity)
-    drops 0-5 ice balls where it died (was 1-10), like loot (was put straight into the inventory; the user wanted a drop; any mob counts, also the Ender Dragon: its death runs `LivingEntity.die`).
+    random spot in the circle, snow falls in it (snowflake + snowball item particles, the user's wish) (tag `blizz_smp_ice_storm`: normal ice ball damage, never hurts you, removed on load). Passive = frost hits (replaced "ice balls hit like a full bow +
+    kills drop 0-5 ice balls" on the user's wish): every melee hit (AFTER_DAMAGE, direct entity = the player, not
+    blocked) adds a frost stack to the target (max 6, one melts every 3 s without a hit; `IceGem.tickFrost`, in memory);
+    vanilla ticksFrozen is held at stacks/6 of fully frozen (+2 for vanilla's thaw), so frost overlay and up to -50 %
+    speed grow with the stacks; at 6 = fully frozen: vanilla's 1 freeze damage every 2 s, and each hit also does 10 %
+    of its attack damage (before armor) as `blizz_smp:frost` (bypasses_armor + bypasses_cooldown + is_freezing, death
+    message like freezing; direct entity null so lifesteal/thorns don't see it). Leather armor protects (`canFreeze`).
+    Numbers from `tools/balance/combo_duel.py` (the user's turn model: random crit/sweep/knockback, hit chance after
+    the other's hit, frozen = higher hit chance; 6 hits to freeze: vanilla thaw 40 ticks/s made per-hit frost
+    ticks never reach fully frozen): 10 % ~ a shield.
+- Aimed primaries use `GravityGem.findTarget`: the entity the player really hit in the last 2 ticks (Fabric
+  AttackEntityCallback, hooked at Player.attack HEAD; the attack packet comes just before the punch packet) if it is in
+  range (+1 for lag), else a server raycast with every hitbox 0.5 bigger on each side (`AIM_MARGIN`: a player is 1.6
+  wide instead of 0.6; range to the real body + 0.5, not through walls, line of sight; normal melee unchanged; user's
+  wish after logs showed misses at the edge of a 0.6-wide target). Raycast only missed moving targets (the server sees them a bit elsewhere): the user's "I hit him and
+  nothing happened". Left: a click within 0.5 s after a click into air sends nothing (vanilla client `missTime`).
+  Debug logging (`[gem debug]` lines in the server log, for now): every primary attempt (used / did nothing / on
+  cooldown) and how findTarget chose (melee hit used or why not, raycast result; on a miss the nearest entity's distance
+  and angle off the crosshair). No line at all for a click = the
+  client never sent the punch packet.
 - Particles: always through `GemParticles.send` (vanilla particle types only, so unmodded clients see them; no new
   particle types). It sets "override limiter" so they show even when a player has particles on Minimal/Decreased
   (plain `ServerLevel.sendParticles` is dropped by those settings), and only sends to players within 48 blocks. Only for PRIMARIES, never passives (user's choice: passives stay invisible), except
@@ -240,8 +264,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   textures: entity_effect (any colour, via `gem.colorParticles(...)`), witch, end_rod, wax_on, electric_spark,
   happy_villager, enchant, note, heart. Check a particle's textures in the client jar: assets/minecraft/particles/<name>.json.
   Each gem has a particle colour (`Gem` constructor):
-  strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls + electric sparks during
-  Haste V; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
+  strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls + electric sparks on the marked target, yellow swirls over it and on the spot while marked, at both ends of the recall; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
   void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown swirls on the ground + end-rod sparks up where the rain starts; ice: light blue swirls + packed ice bits on the prison; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
@@ -264,7 +287,8 @@ Numbers come from `tools/balance/` (vanilla physics/damage formulas; run with `p
 |---|---|---|---|
 | Strength | push (Knockback III, power 1.5): target flies ~11.5 blocks | - | 6 s |
 | Strength secondary | super attack +27 dmg (netherite axe, crit, Sharpness V, Strength II) | - (starts on the hit) | 14 s |
-| Speed | Haste V: axe 1.0 -> 1.5 attacks/s, +135 dmg in 15 s | 15 s | 68 s |
+| Speed | recall: target pulled back up to 32 blocks | - (starts on recall / when the 8 s mark runs out) | 16 s |
+| Speed secondary | afterimage 5 s: half the hits miss (picked by hand) | 5 s | 30 s |
 | Buff | dash up to 17.6 blocks + dash hit up to 20 dmg | - | 19 s |
 | Gravity | no jumping + Slowness IV (2.3 blocks/s): loses ~104 blocks (forward + all climbing) in 15 s | 15 s | 52 s |
 | Fire | true fire 10 dmg through armor + up to 5 normal fire = 15 dmg | 5 s | 8 s |

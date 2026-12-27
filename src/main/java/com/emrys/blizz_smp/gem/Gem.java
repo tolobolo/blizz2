@@ -7,11 +7,16 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundRemoveMobEffectPacket;
+import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.UseCooldown;
 import java.util.HashMap;
@@ -161,13 +166,17 @@ public abstract class Gem {
 			return;
 		}
 		if (!hasPrimary() || player.getCooldowns().isOnCooldown(stack)) {
+			BlizzSmp.LOGGER.info("[gem debug] {} {} primary: {}", player.getPlainTextName(), id,
+				hasPrimary() ? "on cooldown" : "no primary");
 			return;
 		}
 		if (GemData.get(player).isDead()) {
 			player.sendSystemMessage(Component.literal("Your gem is dead.").withStyle(ChatFormatting.GRAY), true);
 			return;
 		}
-		if (primary(player)) {
+		boolean used = primary(player);
+		BlizzSmp.LOGGER.info("[gem debug] {} {} primary: {}", player.getPlainTextName(), id, used ? "USED" : "did nothing");
+		if (used) {
 			startCooldown(player);
 		}
 	}
@@ -365,6 +374,41 @@ public abstract class Gem {
 		if (current == null || current.getAmplifier() < amplifier
 			|| (current.getAmplifier() == amplifier && current.getDuration() < 20)) {
 			player.addEffect(new MobEffectInstance(effect, 40, amplifier, true, false, true));
+		}
+	}
+
+	/**
+	 * A stat passive (attribute modifier, stacks with potions) with an effect ICON so the player sees it: the icon is
+	 * only sent to that player's client (a fake effect: the server doesn't have it, and clients never apply effect
+	 * attributes themselves, so it changes nothing). Shown with infinite time; not sent while a real effect of the same
+	 * type is on (that one shows); re-sent every 2 s because the client drops it on death, dimension change, relog or
+	 * when a real potion of that type ends.
+	 */
+	protected static void keepStat(ServerPlayer player, Holder<Attribute> attribute, AttributeModifier modifier,
+		Holder<MobEffect> icon) {
+		AttributeInstance instance = player.getAttribute(attribute);
+		if (instance == null) {
+			return;
+		}
+		boolean added = !instance.hasModifier(modifier.id());
+		if (added) {
+			instance.addTransientModifier(modifier);
+		}
+		if ((added || player.tickCount % 40 == 0) && !player.hasEffect(icon)) {
+			player.connection.send(new ClientboundUpdateMobEffectPacket(player.getId(),
+				new MobEffectInstance(icon, MobEffectInstance.INFINITE_DURATION, 0, true, false, true), false));
+		}
+	}
+
+	/** Ends a keepStat passive: removes the modifier and the icon (once, when the modifier was on). */
+	protected static void endStat(ServerPlayer player, Holder<Attribute> attribute, Identifier modifierId,
+		Holder<MobEffect> icon) {
+		AttributeInstance instance = player.getAttribute(attribute);
+		if (instance != null && instance.hasModifier(modifierId)) {
+			instance.removeModifier(modifierId);
+			MobEffectInstance real = player.getEffect(icon);
+			player.connection.send(real != null ? new ClientboundUpdateMobEffectPacket(player.getId(), real, false)
+				: new ClientboundRemoveMobEffectPacket(player.getId(), icon));
 		}
 	}
 

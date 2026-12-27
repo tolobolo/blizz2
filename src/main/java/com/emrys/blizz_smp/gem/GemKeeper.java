@@ -70,6 +70,8 @@ public final class GemKeeper {
 			ArcherGem.tickArcher(server);
 			IceGem.tickStorms(server);
 			IceGem.tickPrisons(server);
+			IceGem.tickFrost(server);
+			SpeedGem.tickSpeed(server);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			BuffGem.removeAllWebs();
@@ -96,6 +98,8 @@ public final class GemKeeper {
 		TurtleGem.init();
 		ArcherGem.init();
 		IceGem.init();
+		GravityGem.init();
+		SpeedGem.init();
 		ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
 			SavedGem saved = KEPT_ON_DEATH.remove(oldPlayer.getUUID());
 			if (saved != null) {

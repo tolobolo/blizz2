@@ -111,17 +111,11 @@ public class StrengthGem extends Gem {
 
 	@Override
 	protected void passive(ServerPlayer player) {
-		AttributeInstance damage = player.getAttribute(Attributes.ATTACK_DAMAGE);
-		if (damage != null && !damage.hasModifier(DAMAGE_ID)) {
-			damage.addTransientModifier(DAMAGE);
-		}
+		keepStat(player, Attributes.ATTACK_DAMAGE, DAMAGE, MobEffects.STRENGTH); // Strength icon (show only)
 	}
 
 	@Override
 	protected void passiveEnd(ServerPlayer player) {
-		AttributeInstance damage = player.getAttribute(Attributes.ATTACK_DAMAGE);
-		if (damage != null) {
-			damage.removeModifier(DAMAGE_ID);
-		}
+		endStat(player, Attributes.ATTACK_DAMAGE, DAMAGE_ID, MobEffects.STRENGTH);
 	}
 }
