@@ -173,24 +173,14 @@ public class GravityGem extends Gem {
 	 */
 	static @Nullable LivingEntity findTarget(ServerPlayer player, double range) {
 		LastHit hit = LAST_HIT.remove(player.getUUID());
-		String why;
-		if (hit == null) {
-			why = "no melee hit";
-		} else {
+		if (hit != null) {
 			long age = player.level().getServer().getTickCount() - hit.tick();
 			double dist = Math.sqrt(hit.target().getBoundingBox().distanceToSqr(player.getEyePosition()));
 			if (age <= 2 && hit.target().isAlive() && hit.target().level() == player.level() && dist <= range + 1) {
-				BlizzSmp.LOGGER.info("[gem debug] {} target {} from melee hit ({} ticks ago, {} blocks)",
-					player.getPlainTextName(), hit.target().getPlainTextName(), age, String.format("%.2f", dist));
 				return hit.target();
 			}
-			why = String.format("melee hit %s not used (%d ticks ago, %.2f blocks, range %.1f, alive %b)",
-				hit.target().getPlainTextName(), age, dist, range, hit.target().isAlive());
 		}
-		LivingEntity target = raycastTarget(player, range);
-		BlizzSmp.LOGGER.info("[gem debug] {} {}; raycast {} blocks -> {}", player.getPlainTextName(), why,
-			range, target == null ? "nothing" : target.getPlainTextName());
-		return target;
+		return raycastTarget(player, range);
 	}
 
 	/** Gem primaries see every target's hitbox this much bigger on each side (a player: 1.6 wide instead of 0.6). */
@@ -230,32 +220,7 @@ public class GravityGem extends Gem {
 				bestDist = dist;
 			}
 		}
-		if (best == null) {
-			logNearestMiss(player, range);
-		}
 		return best;
-	}
-
-	/** Debug: the nearest living entity around a miss, how far away and how far off the crosshair. */
-	private static void logNearestMiss(ServerPlayer player, double range) {
-		Vec3 from = player.getEyePosition();
-		LivingEntity nearest = null;
-		double nearestDist = Double.MAX_VALUE;
-		for (LivingEntity e : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(range + 3),
-			e -> e != player && e.isAlive() && !e.isSpectator())) {
-			double d = Math.sqrt(e.getBoundingBox().distanceToSqr(from));
-			if (d < nearestDist) {
-				nearest = e;
-				nearestDist = d;
-			}
-		}
-		if (nearest != null) {
-			Vec3 toCenter = nearest.getBoundingBox().getCenter().subtract(from).normalize();
-			double angle = Math.toDegrees(Math.acos(Math.clamp(toCenter.dot(player.getLookAngle()), -1.0, 1.0)));
-			BlizzSmp.LOGGER.info("[gem debug] {} miss: nearest {} {} blocks away (body), {} degrees off the crosshair, line of sight {}",
-				player.getPlainTextName(), nearest.getPlainTextName(), String.format("%.2f", nearestDist),
-				String.format("%.0f", angle), player.hasLineOfSight(nearest));
-		}
 	}
 
 	@Override

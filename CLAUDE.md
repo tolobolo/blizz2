@@ -87,7 +87,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
 - Lives: 0-4, stored on the player. 0 = dead (gem does nothing), 1-2 = cracked (ONLY the primary: no secondary,
   no passive; `Gem.passiveActive` / `Gem.use`), 3-4 = alive (everything). New players start with 4. Shown by the gem texture and in the tooltip.
   Killed by a player (also indirectly: arrows, true fire... = the damage source's causing entity): -1 life, and the
-  killer +1 (max 4) if they have a gem (`gem/Lives.java`, Fabric `ServerLivingEntityEvents.AFTER_DEATH`). Other
+  killer +1 (max 4) if they have a gem; only if the victim had a gem (no farming lives on bots or gemless players) (`gem/Lives.java`, Fabric `ServerLivingEntityEvents.AFTER_DEATH`). Other
   deaths change nothing. Also the heart item (+1) and `/gem lives`.
 - Heart, shown as "Book of Gem Regeneration" (texture `book_of_creation.png`; id stays `heart`): right-click for +1 life (capped at 4). Refused at 4 lives or without a gem.
   Recipe (`data/blizz_smp/recipe/heart.json`, picture `art/heart_recipe.png`), one column:
@@ -109,11 +109,12 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     effect: effects don't stack, so a Strength II potion made the gem useless; was Strength II = +6. +2 = about a shield:
     `tools/balance/shield_duel.py`). Shows a Strength icon (`Gem.keepStat`: a fake effect sent only to the player's
     client, infinite time, changes nothing; the user found an invisible stat felt weak).
-  - Speed gem (yellow): primary = mark and recall (user's idea; was Haste V): left-click the player/mob you hit
-    (`GravityGem.findTarget`) marks it and the spot it stands on (no cooldown yet; yellow sparks over it and on the
-    spot); the next left-click within 8 s teleports it back to that spot (`teleportTo`, fall distance reset; fails if
-    dead/other dimension/more than 32 blocks away), then the cooldown starts; an unused mark also starts it
-    (`SpeedGem.tickSpeed`, in memory). Secondary = afterimage 5 s (+30 s by hand): every hit from a player, mob or
+  - Speed gem (yellow): primary = shadow step (user, 2026-12-27; was mark and recall, before that
+    Haste V): the player/mob aimed at within 8 blocks (`findTarget(player, 8)`) - you teleport 1.2 blocks behind it
+    (opposite its look direction, facing the same way; fails without cooldown if there's no room) and hit it with the
+    best sword in your hotbar: sword damage + your ATTACK_DAMAGE attribute (Strength, strength passive) +
+    `EnchantmentHelper.modifyDamage` (Sharpness...), `playerAttack` source (armor counts), post-attack enchantment
+    effects (Fire Aspect). No sword: fist damage. No crit, no knockback. Secondary = afterimage 5 s (+30 s by hand): every hit from a player, mob or
     projectile has a 50 % chance to miss (Fabric ALLOW_DAMAGE, breeze sound on a dodge). Passive = axes swing as fast as swords (transient ATTACK_SPEED ADD_VALUE modifier of 1.6 - the axe's own speed,
     only while an axe is in the main hand; netherite axe at 1.6/s = a sword with +2 damage = the strength passive,
     plus shield disabling every hit; no sweep). Was Speed I, then +7 % movement speed for a moment.
@@ -139,7 +140,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     the passive was the weakest) + 0.2 knockback resistance = half a full netherite set (netherite 0.1/piece, diamond 0).
   - Fire gem (orange, = gem.png's own colour): primary = true fire: the player/mob aimed at (3 blocks, not through
     walls, `GravityGem.findTarget`; a miss does nothing) burns 5 s: 1 damage every 0.5 s with damage type
-    `blizz_smp:true_fire` (tagged bypasses_armor + bypasses_cooldown + bypasses_shield, NOT is_fire, so Fire
+    `blizz_smp:true_fire` (tagged bypasses_armor + bypasses_enchantments + bypasses_cooldown + bypasses_shield, NOT is_fire, so Fire
     Resistance and water don't stop it; death message like burning), plus normal vanilla fire for the look
     (`FireGem.tickBurning`, in memory). Particles: orange swirls + wax glow on the target.
     Secondary (shift + right-click) = the fireball: starts charging (15 s, in memory), again when charged fires it;
@@ -154,8 +155,9 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     (item displays, show only, via `Displays`); each left-click then throws one (`Gem.leftClickFirst`, runs before
     the primary and even while it's on cooldown) straight along the crosshair from
     just in front of the eyes (it used to start at its circle spot, 1.3 blocks aside, and missed: the user found it hard to hit); secondary cooldown starts after the 5th. Unthrown daggers stay until thrown (in memory; lost if the gem
-    changes/dies, logout, restart). 6 damage each with damage type `blizz_smp:gem_arrow` (old name kept; tagged
-    bypasses_armor + bypasses_cooldown + bypasses_shield, so armor, hit-immunity and shields don't stop it; death
+    changes/dies, logout, restart). 5 damage (2.5 hearts) each with damage type `blizz_smp:gem_arrow` (old name kept; tagged
+    bypasses_armor + bypasses_enchantments + bypasses_cooldown + bypasses_shield, so armor, Protection, hit-immunity
+    and shields don't stop it; was 6 without bypasses_enchantments: Protection IV made it ~1 heart, too little; death
     message "was impaled by").
     Daggers point tip first (user's wish): circling ones where the player looks, thrown ones where they fly.
     `VoidDagger` = the look: two crossed item displays (upright + flat plane, like a vanilla arrow's two planes),
@@ -191,8 +193,8 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     item itself, so `VillageGem` re-sends the inventory 5 ticks later (`sendAllDataToRemote`).
   - Vampire gem (dark red, `recolor_gem.py vampire 350 1.0 0.6`): primary = vampire feast: the player/mob you hit
     (crosshair within reach; a miss does nothing) takes 6 damage with damage type `blizz_smp:vampire_feast`
-    (bypasses_armor + bypasses_cooldown, so it also lands right after your normal hit; death message "using magic")
-    and you get Regeneration III for 4 s (= 6 heals at 12 ticks: the 3 hearts back). Secondary = bat form 5 s:
+    (bypasses_armor + bypasses_enchantments + bypasses_cooldown: armor and Protection don't reduce it, it also lands
+    right after your normal hit; death message "using magic") and you heal 6 at once (was Regeneration III 4 s). Secondary = bat form 5 s:
     creative-style flight (`Abilities.mayfly/flying` + `onUpdateAbilities`, works on vanilla clients), invisible,
     Speed II (doesn't change flight speed), a NoAI invulnerable bat (tag `blizz_smp_bat`) moved onto the player each
     tick, max health cut to 6 (transient MAX_HEALTH modifier). Ends after 5 s / death / gem change, and on logout +
@@ -204,11 +206,13 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     Strength II must still win), so 10 %; then 15 % (simple model: exactly a shield); then 30 % (combo model: the user found it insane; 8 % felt good in a real fight), then 10 % + combo heal).
   - Turtle gem (teal, `recolor_gem.py turtle 165 0.8 0.9`): primary = turtle master split: the player/mob aimed at
     (3 blocks, `GravityGem.findTarget`; a miss does nothing) gets Slowness IV 5 s, you get Resistance III 5 s.
-    Secondary = shell 15 s: 3 shields circle you (item displays via `Displays`, billboard FIXED, facing outward;
-    `TurtleGem.tickShells`, removed on end/gem change/death/logout/server stop), Resistance I, and every melee
-    attacker (direct entity = causing entity; not projectiles, not when blocked by a shield) takes 4 damage back
-    (`minecraft:thorns` source, Fabric AFTER_DAMAGE; thorns damage itself never reflects, so two shells can't loop).
-    Passive +5 hearts (was +3; see "Passive balance"; transient MAX_HEALTH +10, health clamped when it comes off), in the off hand OR the main hand
+    Secondary = shield wall 15 s (user, 2026-12-27; was 3 shields + Resistance I + thorns: thorns did nothing when
+    nobody chose to hit you): 5 shields circle you (item displays via `Displays`, billboard FIXED, facing outward;
+    `TurtleGem.tickShells`, removed on end/gem change/death/logout/server stop); each hit from someone else with a
+    direct entity (melee or projectile) that a shield could block (not tagged bypasses_shield: void daggers, true
+    fire go through) is cancelled (Fabric ALLOW_DAMAGE) and breaks one shield (shield break sound + shield item bits);
+    the wall ends when all 5 are gone. The attacker has to break them while you hit back.
+    Passive +3 hearts (was +5 for a moment; see "Passive balance"; transient MAX_HEALTH +6, health clamped when it comes off), in the off hand OR the main hand
     (`TurtleGem.passiveActive`; heart gem too: swapping to the main hand for an ability lost the hearts).
   - Heart gem (pink, `recolor_gem.py heart 325 0.75 1.1`; gem id `heart_gem`, not the `heart` book): primary = steal
     hearts: the player/mob aimed at (3 blocks) gets max health -4 for 15 s (transient modifier, health clamped;
@@ -247,7 +251,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     ticks never reach fully frozen): 10 % ~ a shield.
   - Vitality gem (pale gold, `recolor_gem.py vitality 45 0.55 1.35`): primary = defeat evil: the player/mob aimed at
     (3 blocks) takes 5 damage + 1 per player kill it has (vanilla stat `Stats.PLAYER_KILLS`, counted up to 5; mobs 0),
-    so 5-10, damage type `blizz_smp:defeat_evil` (bypasses_armor + bypasses_cooldown; user: "evil" = player kills,
+    so 5-10, damage type `blizz_smp:defeat_evil` (bypasses_armor + bypasses_enchantments + bypasses_cooldown; user: "evil" = player kills,
     cap 5, at least 5 damage). Secondary = blast zone 5 x 5 (2.5 each side of where you stood, -1..+3 high) for 8 s:
     everyone else inside takes 2 damage (defeat_evil) every second (`VitalityGem.tickVitality`); its edge shows
     gold swirls (exception to "particles only on primaries", like the ice storm's snow, so people see it).
@@ -271,10 +275,8 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   wide instead of 0.6; range to the real body + 0.5, not through walls, line of sight; normal melee unchanged; user's
   wish after logs showed misses at the edge of a 0.6-wide target). Raycast only missed moving targets (the server sees them a bit elsewhere): the user's "I hit him and
   nothing happened". Left: a click within 0.5 s after a click into air sends nothing (vanilla client `missTime`).
-  Debug logging (`[gem debug]` lines in the server log, for now): every primary attempt (used / did nothing / on
-  cooldown) and how findTarget chose (melee hit used or why not, raycast result; on a miss the nearest entity's distance
-  and angle off the crosshair). No line at all for a click = the
-  client never sent the punch packet.
+  (There was `[gem debug]` logging of every primary attempt while this was tuned; removed 2026-12-27, the user is
+  happy with the hit detection. Re-add it in `Gem.attack` / `findTarget` if misses come back.)
 - Particles: always through `GemParticles.send` (vanilla particle types only, so unmodded clients see them; no new
   particle types). It sets "override limiter" so they show even when a player has particles on Minimal/Decreased
   (plain `ServerLevel.sendParticles` is dropped by those settings), and only sends to players within 48 blocks. Only for PRIMARIES, never passives (user's choice: passives stay invisible), except
@@ -285,7 +287,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   textures: entity_effect (any colour, via `gem.colorParticles(...)`), witch, end_rod, wax_on, electric_spark,
   happy_villager, enchant, note, heart. Check a particle's textures in the client jar: assets/minecraft/particles/<name>.json.
   Each gem has a particle colour (`Gem` constructor):
-  strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls + electric sparks on the marked target, yellow swirls over it and on the spot while marked, at both ends of the recall; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
+  strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls where you blink from, yellow swirls + electric sparks on the target you hit; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
   void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown swirls on the ground + end-rod sparks up where the rain starts; ice: light blue swirls + packed ice bits on the prison; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
@@ -317,10 +319,17 @@ Results (lead per exchange 3-5 | 6-8 hits; speed +0.76 | +1.29):
 - Vitality 6 % x max 4: +0.62 | +2.21. Build-up passives jump in long exchanges (8 % x 6: +0.93 | +4.43).
 - Ice frost 10 %: +0.27 | +2.06. GOOD (user's verdict from real fights), keep it.
 - Heart regeneration 0.2/s: +0.45 | +0.88 (0.3/s was far too strong in the combo model).
-- Turtle +5 hearts: ~0 (healing between exchanges hides extra hearts; can't be measured, decide by feel).
+- Turtle: per exchange ~0 (full healing hides extra hearts), so fights to the death (`HEAL_BETWEEN` 1, `rate()`)
+  vs no passive: +3 hearts 81 %, +5 90 %, speed 82 %, heart regen 0.2/s 82 %, vampire 10 % + combo 91 %. +3 kept.
 - Buff, shadow, gravity, village, fire, void, archer, undead: not measured / weaker on purpose (see the gem notes).
 
 ### Cooldowns
+Evened out 2026-12-27 (user: the SMP uses a diamond kit; count how often an ability can be used): damage and
+healing abilities aim at ~1 per second of the whole cycle (effect + cooldown) against diamond armor + Protection
+IV. "True damage" = bypasses_armor + bypasses_enchantments (void daggers, vampire feast, true fire, defeat evil /
+blast zone): Protection IV would cut anything else to 36 %. Normal-hit abilities (strength super hit, buff dash,
+speed shadow step, archer rain), summons, heart and utility abilities were left as they were (movement/control
+can't be measured this way; summons are easy to kill).
 Rule: 1 s per heart (2 damage) of the most extra damage the primary can do, 0.5 s per block of movement it
 gives or takes away (so movement costs ~75% of damage). (Was 1.5 s / 0.75 s; the user wanted everything faster.) The cooldown counts from when the effect is over: when
 used, the item cooldown is set to effect + cooldown (`Gem(id, name, colour, particleColour, effectSeconds, cooldownSeconds)`).
@@ -329,31 +338,31 @@ Numbers come from `tools/balance/` (vanilla physics/damage formulas; run with `p
 |---|---|---|---|
 | Strength | push (Knockback III, power 1.5): target flies ~11.5 blocks | - | 6 s |
 | Strength secondary | super attack +27 dmg (netherite axe, crit, Sharpness V, Strength II) | - (starts on the hit) | 14 s |
-| Speed | recall: target pulled back up to 32 blocks | - (starts on recall / when the 8 s mark runs out) | 16 s |
+| Speed | shadow step: 8 blocks + sword hit up to ~17 (Strength II) | - | 12 s |
 | Speed secondary | afterimage 5 s: half the hits miss (picked by hand) | 5 s | 30 s |
 | Buff | dash up to 17.6 blocks + dash hit up to 20 dmg | - | 19 s |
 | Gravity | no jumping + Slowness IV (2.3 blocks/s): loses ~104 blocks (forward + all climbing) in 15 s | 15 s | 52 s |
-| Fire | true fire 10 dmg through armor + up to 5 normal fire = 15 dmg | 5 s | 8 s |
+| Fire | true fire 10 true dmg + ~2 normal fire (Prot IV) = 12 | 5 s | 7 s |
 | Fire secondary | fireball up to 162 dmg | - (starts on firing; +15 s charge before) | 81 s |
 | Void | levitate + Slowness X 3 s: target loses sprint-jumping 7.1 x 3 + 2.8 lifted = ~24 blocks | 3 s | 12 s |
-| Void secondary | 5 daggers x 6 dmg through armor = 30 dmg | - (starts after the 5th dagger) | 15 s |
-| Vampire | feast: 6 dmg through armor + 6 healing = 12 | 4 s (regeneration) | 6 s |
+| Void secondary | 5 daggers x 5 true dmg = 25 | - (starts after the 5th dagger; ~2 s throwing) | 23 s |
+| Vampire | feast: 6 true dmg + 6 instant healing = 12 | - | 12 s |
 | Vampire secondary | bat form: sprint-flying 21.6 blocks/s x 5 s = 108 blocks | 5 s | 54 s |
 | Shadow | blindness 10 s on whoever you hit (no damage/movement: picked by hand) | 10 s | 20 s |
 | Shadow secondary | 30 s true invisibility (picked by hand) | 30 s (or until a crit) | 40 s |
 | Turtle | Slowness IV 5 s on target (sprint 5.6 -> 2.2 blocks/s: 17 blocks) + Resistance III 5 s on you (saves 60 % of a sword crit 1.6/s: 72 dmg) | 5 s | 44 s |
-| Turtle secondary | shell: 24 sword hits x 4 thorns + Resistance I saves 72 = 168 dmg | 15 s | 84 s |
+| Turtle secondary | shield wall: blocks 5 hits of up to ~17 = 85 dmg | 15 s (or until all 5 break) | 40 s |
 | Heart | steal 2 max hearts for 15 s = 4 dmg | 15 s | 2 s |
 | Heart secondary | +5 full hearts for 30 s = 10 healing | 30 s | 5 s |
 | Archer | arrow rain: max 4 hits on one target (hit immunity) x 4 = 16 dmg | 2 s | 8 s |
 | Archer secondary | rapid fire 5 s (picked by hand) | 5 s | 20 s |
 | Ice | prison 5 s: target can't run (sprint 5.6 x 5 = 28 blocks; they can break out) | 5 s | 14 s |
 | Ice secondary | ice storm 15 s: freeze (~6 dmg + slowdown) + falling ice balls (picked by hand) | 15 s | 30 s |
-| Vitality | defeat evil: 5-10 dmg through armor | - | 5 s |
+| Vitality | defeat evil: 5-10 true dmg | - | 10 s |
 | Vitality secondary | blast zone: 8 x 2 dmg = 16 on one target | 8 s | 8 s |
 | Undead | 2 skeletons 10 s: ~7 shots each x ~4 = ~52 dmg | 10 s | 26 s |
 | Undead secondary | 4 zombies 15 s, 13 dmg a hit (picked by hand: easy to kill) | 15 s | 60 s |
-| Village | Regeneration III 5 s: heals ~8 (12 ticks per point) | 5 s | 4 s |
+| Village | Regeneration III 5 s: heals ~8 (12 ticks per point) | 5 s | 3 s |
 | Village secondary | golem: 15 hits x 21.5 = 322 dmg (rule: ~160 s; kept 49, user's choice: easy to kill, short) | 15 s | 49 s |
 
 ### Textures

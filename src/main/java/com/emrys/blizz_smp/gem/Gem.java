@@ -166,17 +166,13 @@ public abstract class Gem {
 			return;
 		}
 		if (!hasPrimary() || player.getCooldowns().isOnCooldown(stack)) {
-			BlizzSmp.LOGGER.info("[gem debug] {} {} primary: {}", player.getPlainTextName(), id,
-				hasPrimary() ? "on cooldown" : "no primary");
 			return;
 		}
 		if (GemData.get(player).isDead()) {
 			player.sendSystemMessage(Component.literal("Your gem is dead.").withStyle(ChatFormatting.GRAY), true);
 			return;
 		}
-		boolean used = primary(player);
-		BlizzSmp.LOGGER.info("[gem debug] {} {} primary: {}", player.getPlainTextName(), id, used ? "USED" : "did nothing");
-		if (used) {
+		if (primary(player)) {
 			startCooldown(player);
 		}
 	}

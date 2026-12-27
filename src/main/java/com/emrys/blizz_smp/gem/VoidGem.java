@@ -37,7 +37,8 @@ import java.util.UUID;
  *   (display entities, show only). Every left-click then throws one where the player looks (leftClickFirst, so it
  *   works while the primary is on cooldown); the secondary cooldown starts after the 5th.
  *   The daggers stay until thrown (lost if the gem changes, dies, or the player logs out / server restarts).
- *   Each does 6 damage that ignores armor, shields and the hit-immunity time, so all 5 count (damage type
+ *   Each does 5 damage (2.5 hearts) that ignores armor, Protection, shields and the hit-immunity time, so all 5 count
+ *   (was 6 through armor only: Protection IV cut it to ~1 heart, the user found it too little) (damage type
  *   blizz_smp:gem_arrow, kept under its old name). Daggers point tip first: the circling ones where the player
  *   looks, thrown ones where they fly (VoidDagger: crossed item displays). A thrown dagger is no entity, only a
  *   picture the server moves (2 blocks/tick, 64 blocks) and checks for hits.
@@ -46,7 +47,7 @@ import java.util.UUID;
  *   and their cooldown is half as long, 0.5 s instead of 1 s (mixin/UseCooldownMixin).
  */
 public class VoidGem extends Gem {
-	public static final float DAGGER_DAMAGE = 6.0F;
+	public static final float DAGGER_DAMAGE = 5.0F;
 	public static final ResourceKey<DamageType> GEM_ARROW = ResourceKey.create(Registries.DAMAGE_TYPE, BlizzSmp.id("gem_arrow"));
 	private static final int DAGGERS = 5;
 	/** Levitation I lifts ~0.93 blocks/s: 3 s = 2.8 blocks, so landing doesn't hurt. */
@@ -89,7 +90,7 @@ public class VoidGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 15; // 5 daggers x 6 = 30 dmg through armor = 15 hearts
+		return 23; // 5 daggers x 5 = 25 true damage over ~2 s of throwing + 23 s (evened out 2026-12-27: ~1 damage/healing per second of the whole cycle vs a diamond Prot IV kit)
 	}
 
 	/** Summons the 5 daggers; the cooldown starts after the 5th is thrown (startSecondaryCooldown). */

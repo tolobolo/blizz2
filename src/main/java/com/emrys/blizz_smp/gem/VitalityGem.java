@@ -59,7 +59,7 @@ public class VitalityGem extends Gem {
 	private static final Map<UUID, Shred> SHREDS = new HashMap<>();
 
 	public VitalityGem() {
-		super("vitality_gem", "Vitality Gem", ChatFormatting.GOLD, 0xF2D16B, 0, 5); // max 10 damage = 5 hearts
+		super("vitality_gem", "Vitality Gem", ChatFormatting.GOLD, 0xF2D16B, 0, 10); // max 10 true damage (through armor and Protection) (evened out 2026-12-27: ~1 damage/healing per second of the whole cycle vs a diamond Prot IV kit)
 	}
 
 	private static DamageSource evil(ServerLevel level, ServerPlayer player) {

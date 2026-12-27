@@ -17,7 +17,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Display;
@@ -34,17 +35,17 @@ import net.minecraft.world.phys.Vec3;
  * Primary: turtle master: the player or mob you aim at (3 blocks, not through walls) gets Slowness IV for 5 s,
  *   and you get Resistance III for 5 s (the turtle master potion, split: the slowness for them, the resistance
  *   for you). A miss does nothing.
- * Secondary (shift + right-click): shell for 15 s: 3 shields circle around you, Resistance I, and everyone who
- *   hits you in melee takes 4 damage back (thorns, damage type minecraft:thorns).
- * Passive (off hand or main hand): +5 hearts of max health (transient MAX_HEALTH modifier).
+ * Secondary (shift + right-click): shield wall for 15 s (user, 2026-12-27; was 3 shields + Resistance I + thorns:
+ *   thorns did nothing when nobody chose to hit you): 5 shields circle you, each one blocks a whole hit (melee or
+ *   projectile, anything a real shield could block) and breaks; the attacker must break all 5 while you hit back.
+ * Passive (off hand or main hand): +3 hearts of max health (transient MAX_HEALTH modifier).
  */
 public class TurtleGem extends Gem {
 	private static final int CURSE_SECONDS = 5;
 	private static final int SHELL_SECONDS = 15;
-	private static final float THORNS = 4.0F;
-	private static final int SHIELDS = 3;
+	private static final int SHIELDS = 5;
 	private static final Identifier HEALTH_ID = BlizzSmp.id("turtle_gem_health");
-	private static final AttributeModifier HEALTH = new AttributeModifier(HEALTH_ID, 10.0, AttributeModifier.Operation.ADD_VALUE); // was +3 hearts; +5 from tools/balance/tune.py (combo model 45/55 vs shield)
+	private static final AttributeModifier HEALTH = new AttributeModifier(HEALTH_ID, 6.0, AttributeModifier.Operation.ADD_VALUE); // +3 hearts = the speed passive in fights to the death (exchange_duel.py: 81 % vs 82 % against no passive; +5 was 90 %)
 
 	private record Shell(long until, List<Display.ItemDisplay> shields) {
 	}
@@ -58,16 +59,29 @@ public class TurtleGem extends Gem {
 	}
 
 	public static void init() {
-		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
-			if (blocked || !(entity instanceof ServerPlayer player) || !SHELLS.containsKey(player.getUUID())
-				|| source.is(DamageTypes.THORNS)) {
-				return;
+		// shield wall: a hit from someone else (melee or projectile) that a shield could block breaks one shield instead
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+			if (!(entity instanceof ServerPlayer player) || source.getEntity() == null || source.getEntity() == player
+				|| source.getDirectEntity() == null || source.is(DamageTypeTags.BYPASSES_SHIELD)) {
+				return true;
 			}
-			// melee only: the attacker itself hit (not an arrow or other projectile)
-			if (source.getEntity() instanceof LivingEntity attacker && source.getDirectEntity() == attacker
-				&& attacker != player && attacker.isAlive()) {
-				attacker.hurtServer(player.level(), player.damageSources().thorns(player), THORNS);
+			Shell shell = SHELLS.get(player.getUUID());
+			if (shell == null || shell.shields().isEmpty()) {
+				return true;
 			}
+			Display.ItemDisplay broken = shell.shields().remove(shell.shields().size() - 1);
+			Vec3 at = broken.position();
+			broken.discard();
+			ServerLevel level = player.level();
+			level.playSound(null, at.x, at.y, at.z, SoundEvents.SHIELD_BREAK, SoundSource.PLAYERS, 1.0F, 1.0F);
+			GemParticles.send(level, new ItemParticleOption(ParticleTypes.ITEM, Items.SHIELD), at.x, at.y, at.z, 12, 0.2, 0.2, 0.2, 0.1);
+			if (shell.shields().isEmpty()) {
+				SHELLS.remove(player.getUUID());
+				player.sendSystemMessage(Component.literal("Your shield wall is broken!").withStyle(ChatFormatting.DARK_AQUA), true);
+			} else {
+				player.sendSystemMessage(Component.literal(shell.shields().size() + " shields left").withStyle(ChatFormatting.DARK_AQUA), true);
+			}
+			return false;
 		});
 	}
 
@@ -105,7 +119,7 @@ public class TurtleGem extends Gem {
 
 	@Override
 	protected String secondaryDescription() {
-		return "Shell for 15s: circling shields, Resistance I, melee attackers take 2 hearts back";
+		return "Shield wall for 15s: 5 shields, each blocks one hit";
 	}
 
 	@Override
@@ -115,29 +129,28 @@ public class TurtleGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 84; // 24 sword hits x 4 thorns + Resistance I saves 72 = 168 damage (tools/balance/cooldowns.py)
+		return 40; // blocks 5 hits of up to ~17 (netherite sword crit, Strength II) = 85 damage = 42 hearts: ~42 s by the rule
 	}
 
 	@Override
 	protected boolean secondary(ServerPlayer player) {
 		endShell(player);
-		giveEffect(player, MobEffects.RESISTANCE, SHELL_SECONDS, 0);
 		List<Display.ItemDisplay> shields = new ArrayList<>();
 		for (int i = 0; i < SHIELDS; i++) {
-			Display.ItemDisplay shield = Displays.spawn(player.level(), shieldPosition(player, i), new ItemStack(Items.SHIELD), 0.9F);
+			Display.ItemDisplay shield = Displays.spawn(player.level(), shieldPosition(player, i, SHIELDS), new ItemStack(Items.SHIELD), 0.9F);
 			shield.setBillboardConstraints(Display.BillboardConstraints.FIXED);
 			shields.add(shield);
 		}
 		SHELLS.put(player.getUUID(), new Shell((long) player.level().getServer().getTickCount() + SHELL_SECONDS * 20L, shields));
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
 			SoundEvents.ARMOR_EQUIP_TURTLE.value(), SoundSource.PLAYERS, 1.0F, 0.8F);
-		player.sendSystemMessage(Component.literal("Shell up for 15s").withStyle(ChatFormatting.DARK_AQUA), true);
+		player.sendSystemMessage(Component.literal("Shield wall up: 5 shields, 15s").withStyle(ChatFormatting.DARK_AQUA), true);
 		return true;
 	}
 
-	/** Spot i of the shield circle: around the chest, turning quickly. */
-	private static Vec3 shieldPosition(ServerPlayer player, int i) {
-		double angle = 2 * Math.PI * i / SHIELDS + player.tickCount * 0.15;
+	/** Spot i of n shields in the circle: around the chest, turning quickly. */
+	private static Vec3 shieldPosition(ServerPlayer player, int i, int n) {
+		double angle = 2 * Math.PI * i / n + player.tickCount * 0.15;
 		return player.position().add(Math.cos(angle) * 1.1, 0.9, Math.sin(angle) * 1.1);
 	}
 
@@ -163,7 +176,7 @@ public class TurtleGem extends Gem {
 			ServerLevel level = player.level();
 			for (int i = 0; i < shell.shields().size(); i++) {
 				Display.ItemDisplay shield = shell.shields().get(i);
-				Vec3 pos = shieldPosition(player, i);
+				Vec3 pos = shieldPosition(player, i, shell.shields().size());
 				if (shield.isRemoved() || shield.level() != level) {
 					shield.discard();
 					shield = Displays.spawn(level, pos, new ItemStack(Items.SHIELD), 0.9F);
@@ -191,7 +204,7 @@ public class TurtleGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "+5 hearts (also in the main hand)";
+		return "+3 hearts (also in the main hand)";
 	}
 
 	/**

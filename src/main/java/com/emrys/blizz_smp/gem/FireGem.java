@@ -67,7 +67,7 @@ public class FireGem extends Gem {
 
 	public FireGem() {
 		// primary: 10 true fire damage + up to 5 normal fire damage = 7.5 hearts
-		super("fire_gem", "Fire Gem", ChatFormatting.GOLD, 0xFF8C00, BURN_TICKS / 20, 8);
+		super("fire_gem", "Fire Gem", ChatFormatting.GOLD, 0xFF8C00, BURN_TICKS / 20, 7); // 10 true damage + ~2 from vanilla fire over 5 + 7 s (evened out 2026-12-27: ~1 damage/healing per second of the whole cycle vs a diamond Prot IV kit)
 	}
 
 	@Override

@@ -34,8 +34,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Dark red gem.
- * Primary: vampire feast: the player or mob you hit (left-click within reach) loses 3 hearts, through armor
- *   (damage type blizz_smp:vampire_feast), and you get Regeneration III for 4 s, which heals the same 3 hearts.
+ * Primary: vampire feast: the player or mob you hit (left-click within reach) loses 3 hearts, through armor AND
+ *   Protection (damage type blizz_smp:vampire_feast), and you heal 3 hearts at once (was Regeneration III 4 s).
  *   A miss does nothing.
  * Secondary (shift + right-click): bat form for 5 s: you can fly (like creative flight, so vanilla clients can do
  *   it), you are invisible with a bat flying with you, Speed II, and your max health is 3 hearts while it lasts.
@@ -59,8 +59,6 @@ public class VampireGem extends Gem {
 	}
 	private static final Map<UUID, Combo> COMBOS = new HashMap<>();
 	private static final float FEAST_DAMAGE = 6.0F;
-	/** Regeneration III heals every 12 ticks: 80 ticks = 6 heals = the 3 hearts taken. */
-	private static final int FEAST_REGEN_TICKS = 80;
 	private static final int BAT_SECONDS = 5;
 	private static final double BAT_MAX_HEALTH = 6.0;
 	private static final Identifier BAT_HEALTH_ID = BlizzSmp.id("vampire_bat_health");
@@ -72,8 +70,9 @@ public class VampireGem extends Gem {
 	private static final Map<UUID, BatForm> BATS = new HashMap<>();
 
 	public VampireGem() {
-		// feast: 6 damage + 6 healing = 6 hearts x 1 s (tools/balance/cooldowns.py)
-		super("vampire_gem", "Vampire Gem", ChatFormatting.DARK_RED, 0x8B0A1A, FEAST_REGEN_TICKS / 20, 6);
+		// feast: 6 damage + 6 healing = 6 hearts x 1 s by the rule; 10 s kept (the old 4 s regeneration + 6 s), since
+		// the heal is now instant and the damage ignores Protection
+		super("vampire_gem", "Vampire Gem", ChatFormatting.DARK_RED, 0x8B0A1A, 0, 12); // 6 true damage + 6 healing = 12 (evened out 2026-12-27: ~1 damage/healing per second of the whole cycle vs a diamond Prot IV kit)
 	}
 
 	public static void init() {
@@ -111,7 +110,7 @@ public class VampireGem extends Gem {
 
 	@Override
 	protected String primaryDescription() {
-		return "Vampire feast: the one you hit loses 3 hearts (through armor), you regenerate 3 hearts";
+		return "Vampire feast: the one you hit loses 3 hearts (through armor), you heal 3 hearts";
 	}
 
 	@Override
@@ -125,7 +124,7 @@ public class VampireGem extends Gem {
 		if (!target.hurtServer(level, source, FEAST_DAMAGE)) {
 			return false; // couldn't be hurt (creative, invulnerable...)
 		}
-		player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, FEAST_REGEN_TICKS, 2));
+		player.heal(FEAST_DAMAGE);
 		Vec3 at = target.position().add(0, target.getBbHeight() * 0.7, 0);
 		colorParticles(level, at, 15, 0.3, 0.3);
 		GemParticles.send(level, ParticleTypes.DAMAGE_INDICATOR, at.x, at.y, at.z, 6, 0.3, 0.3, 0.3, 0.1);

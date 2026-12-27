@@ -27,94 +27,93 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.damagesource.DamageSource;
 
 /**
- * Yellow gem. Primary: mark and recall (hit someone to mark them and that spot, click again within 8 s to pull them
- * back there). Secondary: afterimage, 5 s of 50 % dodge. Passive (off hand): axes swing as fast as swords.
+ * Yellow gem. Primary: shadow step (blink behind the one you aim at and hit them with your best sword). Secondary: afterimage, 5 s of 50 % dodge. Passive (off hand): axes swing as fast as swords.
  */
 public class SpeedGem extends Gem {
 	public SpeedGem() {
-		super("speed_gem", "Speed Gem", ChatFormatting.YELLOW, 0xF5D020, 0, 16); // recall: max 32 blocks x 0.5 s
+		super("speed_gem", "Speed Gem", ChatFormatting.YELLOW, 0xF5D020, 0, 12); // 8 blocks x 0.5 s + a sword hit up to ~17 (Strength II) = 8.5 hearts
 	}
 
-	public static final int MARK_SECONDS = 8;
-	private static final double MAX_RECALL = 32.0;
+	private static final double STRIKE_RANGE = 8.0;
+	private static final double BEHIND = 1.2;
 	private static final int AFTERIMAGE_SECONDS = 5;
 	private static final float DODGE_CHANCE = 0.5F;
 
-	/** A marked target: where it was hit, until when (server tick). In memory. */
-	private record Mark(LivingEntity target, ServerLevel level, Vec3 pos, float yRot, float xRot, long until) {
-	}
-	private static final Map<UUID, Mark> MARKS = new HashMap<>();
 	/** Players with afterimage -> server tick when it ends. In memory. */
 	private static final Map<UUID, Long> AFTERIMAGE = new HashMap<>();
 
 	@Override
 	protected String primaryDescription() {
-		return "Mark the one you hit; click again within 8s to pull them back there";
+		return "Blink behind the one you aim at (8 blocks) and hit them with your best sword";
 	}
 
 	/**
-	 * Mark and recall (user's idea): the first left-click marks the player/mob you hit (3 blocks, GravityGem.findTarget)
-	 * and the spot where it stood; no cooldown yet. The next left-click within 8 s teleports it back to that spot (max
-	 * 32 blocks away, same dimension, if still alive), then the cooldown starts; an unused mark also starts it.
+	 * Shadow step (user, 2026-12-27; was mark and recall): the player/mob aimed at within 8 blocks (findTarget, not
+	 * through walls). You teleport 1.2 blocks behind it (opposite where it looks), facing the same way, and hit it with
+	 * the best sword in your hotbar: its damage + your attack damage (Strength, strength passive) + its enchantments
+	 * (Sharpness, Smite...), as a normal player attack (armor counts). No sword: a fist hit. Fails (no cooldown) if
+	 * there's no room behind the target.
 	 */
 	@Override
 	protected boolean primary(ServerPlayer player) {
-		Mark mark = MARKS.remove(player.getUUID());
-		if (mark != null) {
-			return recall(player, mark);
-		}
-		LivingEntity target = GravityGem.findTarget(player);
+		LivingEntity target = GravityGem.findTarget(player, STRIKE_RANGE);
 		if (target == null) {
 			return false; // a miss costs nothing
 		}
-		long until = player.level().getServer().getTickCount() + MARK_SECONDS * 20L;
-		MARKS.put(player.getUUID(), new Mark(target, player.level(), target.position(), target.getYRot(), target.getXRot(), until));
+		ServerLevel level = player.level();
+		Vec3 back = Vec3.directionFromRotation(0, target.getYRot()).scale(-BEHIND);
+		Vec3 to = target.position().add(back);
+		if (!level.noCollision(player, player.getBoundingBox().move(to.subtract(player.position())))) {
+			player.sendSystemMessage(Component.literal("No room behind them").withStyle(ChatFormatting.GRAY), true);
+			return false;
+		}
+		Vec3 from = player.position().add(0, 1, 0);
+		colorParticles(level, from, 15, 0.3, 0.6);
+		level.playSound(null, from.x, from.y, from.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.4F);
+		player.teleportTo(level, to.x, to.y, to.z, Set.of(), target.getYRot(), 0, false);
+		player.resetFallDistance();
+		strike(player, target);
 		Vec3 at = target.position().add(0, target.getBbHeight() / 2, 0);
-		colorParticles(player.level(), at, 15, 0.4, 0.6);
-		GemParticles.send(player.level(), ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 10, 0.4, 0.6, 0.4, 0.05);
-		player.level().playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME,
-			SoundSource.PLAYERS, 1.5F, 1.5F);
-		player.sendSystemMessage(Component.literal("Marked! Left-click again within " + MARK_SECONDS + "s to pull them back")
-			.withStyle(ChatFormatting.YELLOW), true);
-		return false;
-	}
-
-	private boolean recall(ServerPlayer player, Mark mark) {
-		LivingEntity target = mark.target();
-		if (!target.isAlive() || target.isRemoved() || target.level() != mark.level()
-			|| target.position().distanceTo(mark.pos()) > MAX_RECALL) {
-			player.sendSystemMessage(Component.literal("Recall failed: too far, gone or dead").withStyle(ChatFormatting.GRAY), true);
-			return true; // the mark is used up
-		}
-		Vec3 from = target.position().add(0, target.getBbHeight() / 2, 0);
-		colorParticles(mark.level(), from, 15, 0.4, 0.6);
-		target.teleportTo(mark.level(), mark.pos().x, mark.pos().y, mark.pos().z, Set.of(), target.getYRot(), target.getXRot(), false);
-		target.resetFallDistance();
-		Vec3 to = mark.pos().add(0, target.getBbHeight() / 2, 0);
-		colorParticles(mark.level(), to, 20, 0.4, 0.6);
-		GemParticles.send(mark.level(), ParticleTypes.ELECTRIC_SPARK, to.x, to.y, to.z, 15, 0.4, 0.6, 0.4, 0.05);
-		mark.level().playSound(null, from.x, from.y, from.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.2F);
-		mark.level().playSound(null, to.x, to.y, to.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.2F);
-		if (target instanceof ServerPlayer hit) {
-			hit.sendSystemMessage(Component.literal("You were pulled back!").withStyle(ChatFormatting.YELLOW), true);
-		}
+		colorParticles(level, at, 20, 0.4, 0.6);
+		GemParticles.send(level, ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 15, 0.4, 0.6, 0.4, 0.05);
 		return true;
 	}
 
-	/** Yellow sparks on the marked target while the mark lasts. */
-	@Override
-	protected void tickActive(ServerPlayer player, long now) {
-		Mark mark = MARKS.get(player.getUUID());
-		if (mark == null || now % 4 != 0) {
-			return;
+	/** A hit with the best sword in the hotbar (or the fist), as a normal player attack. */
+	private static void strike(ServerPlayer player, LivingEntity target) {
+		ServerLevel level = player.level();
+		AttributeInstance attack = player.getAttribute(Attributes.ATTACK_DAMAGE);
+		double base = attack == null ? 1.0 : attack.getValue(); // the gem in hand adds nothing
+		ItemStack best = ItemStack.EMPTY;
+		double bestDamage = base;
+		for (int slot = 0; slot < 9; slot++) {
+			ItemStack stack = player.getInventory().getItem(slot);
+			if (!stack.is(ItemTags.SWORDS)) {
+				continue;
+			}
+			double damage = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
+				.compute(Attributes.ATTACK_DAMAGE, base, EquipmentSlot.MAINHAND);
+			if (damage > bestDamage) {
+				best = stack;
+				bestDamage = damage;
+			}
 		}
-		LivingEntity target = mark.target();
-		if (target.isAlive() && target.level() == mark.level()) {
-			colorParticles(mark.level(), target.position().add(0, target.getBbHeight() + 0.3, 0), 2, 0.2, 0.1);
+		DamageSource source = player.damageSources().playerAttack(player);
+		float damage = (float) bestDamage;
+		if (!best.isEmpty()) {
+			damage = EnchantmentHelper.modifyDamage(level, best, target, source, damage);
 		}
-		colorParticles(mark.level(), mark.pos().add(0, 0.1, 0), 2, 0.3, 0.0); // the spot they'll come back to
+		if (target.hurtServer(level, source, damage)) {
+			level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_STRONG,
+				SoundSource.PLAYERS, 1.0F, 1.0F);
+			if (!best.isEmpty()) {
+				EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, source, best); // fire aspect etc.
+			}
+		}
 	}
 
 	@Override
@@ -145,20 +144,9 @@ public class SpeedGem extends Gem {
 		return true;
 	}
 
-	/** Every server tick: unused marks run out (then the cooldown starts), afterimages end. */
+	/** Every server tick: afterimages end. */
 	public static void tickSpeed(MinecraftServer server) {
 		long now = server.getTickCount();
-		MARKS.entrySet().removeIf(entry -> {
-			if (now < entry.getValue().until()) {
-				return false;
-			}
-			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-			if (player != null) {
-				Gems.SPEED_GEM.startCooldown(player);
-				player.sendSystemMessage(Component.literal("Mark ran out").withStyle(ChatFormatting.GRAY), true);
-			}
-			return true;
-		});
 		AFTERIMAGE.entrySet().removeIf(entry -> {
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
 			return player == null || now >= entry.getValue() || !player.isAlive() || Gems.gemOf(player) != Gems.SPEED_GEM

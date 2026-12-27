@@ -55,7 +55,7 @@ public class VillageGem extends Gem {
 
 	public VillageGem() {
 		// Regeneration III heals 1 every 12 ticks: ~8 in 5 s = 4 hearts x 1 s (tools/balance/cooldowns.py)
-		super("village_gem", "Village Gem", ChatFormatting.GREEN, 0x40D040, REGEN_SECONDS, 4);
+		super("village_gem", "Village Gem", ChatFormatting.GREEN, 0x40D040, REGEN_SECONDS, 3); // ~8 healing over 5 + 3 s (evened out 2026-12-27: ~1 damage/healing per second of the whole cycle vs a diamond Prot IV kit)
 	}
 
 	public static void init() {
