@@ -27,10 +27,11 @@ MELT_SECONDS = 3.0
 
 
 class Fighter:
-    def __init__(self, shield=False, strength=0, ice_bonus=None, shred=None):
+    def __init__(self, shield=False, strength=0, ice_bonus=None, shred=None, health=20.0, extra_hp=0.0, lifesteal=0.0):
         self.shield, self.strength, self.ice_bonus = shield, strength, ice_bonus
         self.shred = shred      # vitality: armor taken off per stack on the target (6 stacks max, melt like frost)
-        self.hp = 20.0
+        self.hp = self.max_hp = health + extra_hp  # health: 40 = a longer fight (user); extra_hp: turtle/heart
+        self.lifesteal = lifesteal  # vampire: heal this part of the damage dealt
         self.shield_ready = 0.0
         self.last = None        # my last attack: "crit", "sweep", "knockback" or None (miss/blocked)
         self.stacks = 0         # frost (ice) or shred (vitality) stacks ON me
@@ -63,7 +64,9 @@ def turn(me, other, t, rng):
         other.stacks = min(STACKS_FULL, other.stacks + 1)
         other.last_frost = t
         other.frozen_by_ice = True
+    dealt = min(damage, max(other.hp, 0.0))
     other.hp -= damage
+    me.hp = min(me.max_hp, me.hp + dealt * me.lifesteal)
     me.last = kind
 
 
@@ -78,7 +81,7 @@ def thaw_and_freeze_damage(f, t):
 def duel(a, b, rng):
     order = [a, b] if rng.random() < 0.5 else [b, a]
     t = 0.0
-    while t < 300:
+    while t < 600:
         me, other = order
         turn(me, other, t, rng)
         thaw_and_freeze_damage(a, t)

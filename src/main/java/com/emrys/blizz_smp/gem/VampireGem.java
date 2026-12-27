@@ -40,13 +40,13 @@ import net.minecraft.world.phys.Vec3;
  * Secondary (shift + right-click): bat form for 5 s: you can fly (like creative flight, so vanilla clients can do
  *   it), you are invisible with a bat flying with you, Speed II, and your max health is 3 hearts while it lasts.
  *   Afterwards Slow Falling for 5 s, so the end of the flight doesn't kill you with 3 hearts.
- * Passive (off hand): lifesteal: your melee hits heal you for 15 % of the damage they really did (after armor).
+ * Passive (off hand): lifesteal: your melee hits heal you for 30 % of the damage they really did (after armor).
  */
 public class VampireGem extends Gem {
 	public static final ResourceKey<DamageType> FEAST = ResourceKey.create(Registries.DAMAGE_TYPE, BlizzSmp.id("vampire_feast"));
 	public static final String BAT_TAG = "blizz_smp_bat";
 	/** User: 25 % was too good (a Strength II crit attacker must still win), so 10 %; then 15 % = exactly a shield (tools/balance/shield_duel.py: ties in all 4 fights). */
-	private static final float LIFESTEAL = 0.15F;
+	private static final float LIFESTEAL = 0.30F; // then 30 %: tools/balance/tune.py (combo model; lifesteal stays under a shield there, more wins the simple model clearly)
 	private static final float FEAST_DAMAGE = 6.0F;
 	/** Regeneration III heals every 12 ticks: 80 ticks = 6 heals = the 3 hearts taken. */
 	private static final int FEAST_REGEN_TICKS = 80;
@@ -222,7 +222,7 @@ public class VampireGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "Lifesteal: your hits heal you 15% of the damage they do";
+		return "Lifesteal: your hits heal you 30% of the damage they do";
 	}
 
 	@Override

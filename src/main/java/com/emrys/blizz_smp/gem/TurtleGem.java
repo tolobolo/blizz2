@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
  *   for you). A miss does nothing.
  * Secondary (shift + right-click): shell for 15 s: 3 shields circle around you, Resistance I, and everyone who
  *   hits you in melee takes 4 damage back (thorns, damage type minecraft:thorns).
- * Passive (off hand or main hand): +3 hearts of max health (transient MAX_HEALTH modifier).
+ * Passive (off hand or main hand): +5 hearts of max health (transient MAX_HEALTH modifier).
  */
 public class TurtleGem extends Gem {
 	private static final int CURSE_SECONDS = 5;
@@ -44,7 +44,7 @@ public class TurtleGem extends Gem {
 	private static final float THORNS = 4.0F;
 	private static final int SHIELDS = 3;
 	private static final Identifier HEALTH_ID = BlizzSmp.id("turtle_gem_health");
-	private static final AttributeModifier HEALTH = new AttributeModifier(HEALTH_ID, 6.0, AttributeModifier.Operation.ADD_VALUE);
+	private static final AttributeModifier HEALTH = new AttributeModifier(HEALTH_ID, 10.0, AttributeModifier.Operation.ADD_VALUE); // was +3 hearts; +5 from tools/balance/tune.py (combo model 45/55 vs shield)
 
 	private record Shell(long until, List<Display.ItemDisplay> shields) {
 	}
@@ -191,7 +191,7 @@ public class TurtleGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "+3 hearts (also in the main hand)";
+		return "+5 hearts (also in the main hand)";
 	}
 
 	/**
