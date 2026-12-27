@@ -244,6 +244,24 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     Numbers from `tools/balance/combo_duel.py` (the user's turn model: random crit/sweep/knockback, hit chance after
     the other's hit, frozen = higher hit chance; 6 hits to freeze: vanilla thaw 40 ticks/s made per-hit frost
     ticks never reach fully frozen): 10 % ~ a shield.
+  - Vitality gem (pale gold, `recolor_gem.py vitality 45 0.55 1.35`): primary = defeat evil: the player/mob aimed at
+    (3 blocks) takes 5 damage + 1 per player kill it has (vanilla stat `Stats.PLAYER_KILLS`, counted up to 5; mobs 0),
+    so 5-10, damage type `blizz_smp:defeat_evil` (bypasses_armor + bypasses_cooldown; user: "evil" = player kills,
+    cap 5, at least 5 damage). Secondary = blast zone 5 x 5 (2.5 each side of where you stood, -1..+3 high) for 8 s:
+    everyone else inside takes 2 damage (defeat_evil) every second (`VitalityGem.tickVitality`); its edge shows
+    gold swirls (exception to "particles only on primaries", like the ice storm's snow, so people see it).
+    Passive = armor shred: every melee hit (AFTER_DAMAGE, direct entity = the player, not blocked) adds a stack on
+    the target (max 6), each -12 % armor (transient ARMOR ADD_MULTIPLIED_TOTAL modifier on the target: their armor
+    bar shows it, anyone hitting them profits); one stack melts every 3 s without a hit (user: like the ice frost).
+    12 % from `tools/balance/combo_duel.py vitality` (10 % = 45/55 vs shield, 15 % = 57/43).
+  - Undead gem (dark green, `recolor_gem.py undead 100 0.5 0.55`): primary = 2 skeletons with bows for 10 s; secondary
+    = 4 zombies for 15 s with netherite swords Sharpness V (user: "max damage sword"; ~13 damage a hit; 60 s cooldown
+    by hand: 20 health, no armor). Both via `Minions` (like the village golem: target = who hit the owner / whom the
+    owner hit in the last 5 s, else follow; never hurt the owner or each other (ALLOW_DAMAGE, also their arrows);
+    dying drops nothing (ALLOW_DEATH -> discard); tag `blizz_smp_minion`, removed on load/server stop/owner gone;
+    they wear their own head (zombie head / skeleton skull) so the sun doesn't burn them). Passive = 50 % less
+    hunger from actions (`mixin/PlayerMixin` on `Player.causeFoodExhaustion`: sprint, jump, attack, mine, swim);
+    healing from a full food bar costs the same (FoodData adds that itself), so it barely changes fights.
 - Aimed primaries use `GravityGem.findTarget`: the entity the player really hit in the last 2 ticks (Fabric
   AttackEntityCallback, hooked at Player.attack HEAD; the attack packet comes just before the punch packet) if it is in
   range (+1 for lag), else a server raycast with every hitbox 0.5 bigger on each side (`AIM_MARGIN`: a player is 1.6
@@ -266,7 +284,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   Each gem has a particle colour (`Gem` constructor):
   strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls + electric sparks on the marked target, yellow swirls over it and on the spot while marked, at both ends of the recall; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
-  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown swirls on the ground + end-rod sparks up where the rain starts; ice: light blue swirls + packed ice bits on the prison; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
+  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown swirls on the ground + end-rod sparks up where the rain starts; ice: light blue swirls + packed ice bits on the prison; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
   Every gem: a puff of its colour when the cooldown is over ("ready", `Gem.tickReady`).
 - Cooldown text: while the primary/secondary (or a gem's extra timer from `extraTimers`, e.g. buff's double jump) is on
@@ -307,13 +325,17 @@ Numbers come from `tools/balance/` (vanilla physics/damage formulas; run with `p
 | Archer secondary | rapid fire 5 s (picked by hand) | 5 s | 20 s |
 | Ice | prison 5 s: target can't run (sprint 5.6 x 5 = 28 blocks; they can break out) | 5 s | 14 s |
 | Ice secondary | ice storm 15 s: freeze (~6 dmg + slowdown) + falling ice balls (picked by hand) | 15 s | 30 s |
+| Vitality | defeat evil: 5-10 dmg through armor | - | 5 s |
+| Vitality secondary | blast zone: 8 x 2 dmg = 16 on one target | 8 s | 8 s |
+| Undead | 2 skeletons 10 s: ~7 shots each x ~4 = ~52 dmg | 10 s | 26 s |
+| Undead secondary | 4 zombies 15 s, 13 dmg a hit (picked by hand: easy to kill) | 15 s | 60 s |
 | Village | Regeneration III 5 s: heals ~8 (12 ticks per point) | 5 s | 4 s |
 | Village secondary | golem: 15 hits x 21.5 = 322 dmg (rule: ~160 s; kept 49, user's choice: easy to kill, short) | 15 s | 49 s |
 
 ### Textures
 `gem.png` is the source: 3 frames of 16x16, left to right alive, cracked, dead (orange).
 Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [saturation] [brightness]` writes
-(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`, dark red: `vampire 350 1.0 0.6`, teal: `turtle 165 0.8 0.9`, pink: `heart 325 0.75 1.1`, brown: `archer 25 0.6 0.6`, light blue: `ice 195 0.45 1.3`; saturation 0 = gray scale)
+(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`, dark red: `vampire 350 1.0 0.6`, teal: `turtle 165 0.8 0.9`, pink: `heart 325 0.75 1.1`, brown: `archer 25 0.6 0.6`, light blue: `ice 195 0.45 1.3`, pale gold: `vitality 45 0.55 1.35`, dark green: `undead 100 0.5 0.55`; saturation 0 = gray scale)
 `<name>_gem_alive/cracked/dead.png`. Then add `models/item/<name>_gem_*.json` (copy strength's), add the gem to
 `GEMS` in `tools/gen_item_models.py` and run it. The stage is the 2nd custom_model_data string
 ("alive"/"cracked"/"dead"), set by the server (`Gem.updateDisplay`).
@@ -336,7 +358,8 @@ Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [
 - `src/main/java/com/emrys/blizz_smp/gem/`:
   - `CustomItems`: vanilla-item helpers (id in custom_data, name, model, lore); `CustomItemEvents`: right-click
   - `Gem`: base class (primary on left-click, secondary on shift + right-click, passive in off hand, lives display)
-  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `VoidGem`, `ShadowGem`, `VillageGem`, `VampireGem`, `TurtleGem`, `HeartGem`, `ArcherGem`, `IceGem`: the gems
+  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `VoidGem`, `ShadowGem`, `VillageGem`, `VampireGem`, `TurtleGem`, `HeartGem`, `ArcherGem`, `IceGem`, `VitalityGem`, `UndeadGem`: the gems
+  - `Minions`: summoned helper mobs (undead gem)
   - `Displays`: show-only floating items
   - `Gems`: the list of all gem types, lookups by item stack / player
   - `GemData`: per-player gem type + lives (Fabric persistent attachment, copied on death)

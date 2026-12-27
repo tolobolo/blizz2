@@ -21,9 +21,11 @@ public final class Gems {
 	public static final Gem HEART_GEM = new HeartGem();
 	public static final Gem ARCHER_GEM = new ArcherGem();
 	public static final Gem ICE_GEM = new IceGem();
+	public static final Gem VITALITY_GEM = new VitalityGem();
+	public static final Gem UNDEAD_GEM = new UndeadGem();
 
 	/** Every gem type a player can have. */
-	public static final List<Gem> ALL = List.of(STRENGTH_GEM, SPEED_GEM, BUFF_GEM, GRAVITY_GEM, FIRE_GEM, VOID_GEM, SHADOW_GEM, VILLAGE_GEM, VAMPIRE_GEM, TURTLE_GEM, HEART_GEM, ARCHER_GEM, ICE_GEM);
+	public static final List<Gem> ALL = List.of(STRENGTH_GEM, SPEED_GEM, BUFF_GEM, GRAVITY_GEM, FIRE_GEM, VOID_GEM, SHADOW_GEM, VILLAGE_GEM, VAMPIRE_GEM, TURTLE_GEM, HEART_GEM, ARCHER_GEM, ICE_GEM, VITALITY_GEM, UNDEAD_GEM);
 
 	private Gems() {
 	}

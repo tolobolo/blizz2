@@ -27,12 +27,14 @@ MELT_SECONDS = 3.0
 
 
 class Fighter:
-    def __init__(self, shield=False, strength=0, ice_bonus=None):
+    def __init__(self, shield=False, strength=0, ice_bonus=None, shred=None):
         self.shield, self.strength, self.ice_bonus = shield, strength, ice_bonus
+        self.shred = shred      # vitality: armor taken off per stack on the target (6 stacks max, melt like frost)
         self.hp = 20.0
         self.shield_ready = 0.0
         self.last = None        # my last attack: "crit", "sweep", "knockback" or None (miss/blocked)
-        self.stacks = 0         # frost stacks ON me
+        self.stacks = 0         # frost (ice) or shred (vitality) stacks ON me
+        self.frozen_by_ice = False
         self.last_frost = 0.0   # when my stacks were last refreshed
 
 
@@ -50,12 +52,17 @@ def turn(me, other, t, rng):
         me.last = None
         return
     crit = kind == "crit"
-    damage = hit_damage(me.strength, crit)
+    armor_scale = 1.0 - (me.shred or 0.0) * other.stacks if me.shred else 1.0
+    damage = hit_damage(me.strength, crit, armor_scale)
+    if me.shred is not None:
+        other.stacks = min(STACKS_FULL, other.stacks + 1)
+        other.last_frost = t
     if me.ice_bonus is not None:
         if other.stacks >= STACKS_FULL:
             damage += frost_damage(me.ice_bonus, me.strength, crit)
         other.stacks = min(STACKS_FULL, other.stacks + 1)
         other.last_frost = t
+        other.frozen_by_ice = True
     other.hp -= damage
     me.last = kind
 
@@ -64,7 +71,7 @@ def thaw_and_freeze_damage(f, t):
     if f.stacks and t - f.last_frost >= MELT_SECONDS:
         f.stacks -= 1
         f.last_frost = t
-    if f.stacks >= STACKS_FULL:
+    if f.stacks >= STACKS_FULL and f.frozen_by_ice:
         f.hp -= 1.0 * (1 - 16 / 25) * TURN / 2.0  # vanilla: 1 freeze damage every 2 s
 
 
@@ -96,7 +103,16 @@ def show(name, make_a, make_b):
     print(f"{name:40} first wins {r['a']:5.1%}  second wins {r['b']:5.1%}  tie {r['tie']:4.1%}")
 
 
+def vitality_table():
+    for shred in (0.03, 0.05, 0.07, 0.10, 0.15):
+        show(f"vitality shred {shred:.0%}/stack (max {6 * shred:.0%}) vs shield", lambda s=shred: Fighter(shred=s), lambda: Fighter(shield=True))
+        show(f"vitality shred {shred:.0%}/stack vs strength +2", lambda s=shred: Fighter(shred=s), lambda: Fighter(strength=2))
+
+
 if __name__ == "__main__":
+    if "vitality" in sys.argv:
+        vitality_table()
+        sys.exit()
     show("normal vs normal (check ~50 %)", lambda: Fighter(), lambda: Fighter())
     show("shield vs normal", lambda: Fighter(shield=True), lambda: Fighter())
     show("strength +2 vs normal", lambda: Fighter(strength=2), lambda: Fighter())

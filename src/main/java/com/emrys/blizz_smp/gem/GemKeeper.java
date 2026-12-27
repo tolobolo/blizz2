@@ -72,6 +72,8 @@ public final class GemKeeper {
 			IceGem.tickPrisons(server);
 			IceGem.tickFrost(server);
 			SpeedGem.tickSpeed(server);
+			VitalityGem.tickVitality(server);
+			Minions.tick(server);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			BuffGem.removeAllWebs();
@@ -79,6 +81,8 @@ public final class GemKeeper {
 			TurtleGem.removeAll();
 			ArcherGem.removeAll();
 			IceGem.removeAll();
+			VitalityGem.removeAll();
+			Minions.removeAll();
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
 			if (entity instanceof ItemEntity item && Gems.isGem(item.getItem())) {
@@ -89,7 +93,8 @@ public final class GemKeeper {
 			}
 			if (entity.entityTags().contains(FireGem.ORB_TAG) || entity.entityTags().contains(Displays.TAG)
 				|| entity.entityTags().contains(VillageGem.GOLEM_TAG) || entity.entityTags().contains(VampireGem.BAT_TAG)
-				|| entity.entityTags().contains(ArcherGem.RAIN_TAG) || entity.entityTags().contains(IceGem.STORM_TAG)) {
+				|| entity.entityTags().contains(ArcherGem.RAIN_TAG) || entity.entityTags().contains(IceGem.STORM_TAG)
+				|| entity.entityTags().contains(Minions.TAG)) {
 				entity.discard(); // leftover hovering fire charge (e.g. after a restart)
 			}
 		});
@@ -100,6 +105,8 @@ public final class GemKeeper {
 		IceGem.init();
 		GravityGem.init();
 		SpeedGem.init();
+		VitalityGem.init();
+		Minions.init();
 		ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
 			SavedGem saved = KEPT_ON_DEATH.remove(oldPlayer.getUUID());
 			if (saved != null) {

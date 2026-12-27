@@ -9,13 +9,13 @@ Players without the mod need the resource pack to see the gem and book textures
 (without it they see echo shards with the right names).
 
 - Download: [blizz_smp-resourcepack.zip](resourcepack/blizz_smp-resourcepack.zip)
-- SHA-1: `22b5ef755fd6ce65f7d1398577baefc70b127916`
+- SHA-1: `4594638c3f0ed3058ef107dba7082a54b4bd6988`
 
 To make the server ask every player to install it, put this in `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/tolobolo/blizz2/gems/resourcepack/blizz_smp-resourcepack.zip
-resource-pack-sha1=22b5ef755fd6ce65f7d1398577baefc70b127916
+resource-pack-sha1=4594638c3f0ed3058ef107dba7082a54b4bd6988
 ```
 
 (Change `gems` to `main` in the URL once the gems branch is merged.)

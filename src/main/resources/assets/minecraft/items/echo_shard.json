@@ -369,6 +369,62 @@
         }
       },
       {
+        "when": "vitality_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/vitality_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/vitality_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/vitality_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "undead_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/undead_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/undead_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/undead_gem_alive"
+          }
+        }
+      },
+      {
         "when": "heart",
         "model": {
           "type": "minecraft:model",

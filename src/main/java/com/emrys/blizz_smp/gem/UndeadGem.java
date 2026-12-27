@@ -1,0 +1,125 @@
+package com.emrys.blizz_smp.gem;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Dark green gem.
+ * Primary: summon 2 skeletons for 10 s (bows). Secondary: summon 4 zombies for 15 s, each with a netherite sword with
+ * Sharpness V (user: "max damage sword"). Both like the village golem (Minions): they go for whoever hit you or whom
+ * you hit, never hurt you or each other, drop nothing; they wear their own head so the sun doesn't burn them.
+ * Passive (off hand): 50 % less hunger from actions (sprinting, jumping, attacking, mining, swimming:
+ * Player.causeFoodExhaustion, mixin/PlayerMixin). Healing from a full food bar costs the same as always.
+ */
+public class UndeadGem extends Gem {
+	private static final int SKELETON_SECONDS = 10;
+	private static final int ZOMBIE_SECONDS = 15;
+	public static final float HUNGER_FACTOR = 0.5F;
+
+	public UndeadGem() {
+		// 2 skeletons x ~7 shots in 10 s x ~4 damage = ~52 damage = 26 hearts
+		super("undead_gem", "Undead Gem", ChatFormatting.DARK_GREEN, 0x4F6B3A, SKELETON_SECONDS, 26);
+	}
+
+	@Override
+	protected String primaryDescription() {
+		return "Summon 2 skeletons that fight for you, 10s";
+	}
+
+	@Override
+	protected boolean primary(ServerPlayer player) {
+		for (int i = 0; i < 2; i++) {
+			summon(player, EntityTypes.SKELETON, i * Math.PI - Math.PI / 2, Items.BOW, Items.SKELETON_SKULL, SKELETON_SECONDS, false);
+		}
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SKELETON_AMBIENT,
+			SoundSource.PLAYERS, 1.0F, 0.8F);
+		return true;
+	}
+
+	@Override
+	protected boolean hasSecondary() {
+		return true;
+	}
+
+	@Override
+	protected String secondaryDescription() {
+		return "Summon 4 zombies with netherite swords, 15s";
+	}
+
+	@Override
+	protected int secondaryEffectSeconds() {
+		return ZOMBIE_SECONDS;
+	}
+
+	@Override
+	protected int secondaryCooldownSeconds() {
+		return 60; // picked by hand: 13 damage a hit each, but 20 health, no armor, easy to kill
+	}
+
+	@Override
+	protected boolean secondary(ServerPlayer player) {
+		for (int i = 0; i < 4; i++) {
+			summon(player, EntityTypes.ZOMBIE, i * Math.PI / 2, Items.NETHERITE_SWORD, Items.ZOMBIE_HEAD, ZOMBIE_SECONDS, true);
+		}
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ZOMBIE_AMBIENT,
+			SoundSource.PLAYERS, 1.0F, 0.7F);
+		player.sendSystemMessage(Component.literal("Rise!").withStyle(ChatFormatting.DARK_GREEN), true);
+		return true;
+	}
+
+	/** One minion 2 blocks from the player at the given angle (around the look direction), with weapon and head. */
+	private void summon(ServerPlayer player, EntityType<? extends Mob> type, double angle, net.minecraft.world.item.Item weapon,
+		net.minecraft.world.item.Item head, int seconds, boolean sharpness) {
+		ServerLevel level = player.level();
+		Mob mob = type.create(level, EntitySpawnReason.MOB_SUMMONED);
+		if (mob == null) {
+			return;
+		}
+		double yaw = Math.toRadians(player.getYRot()) + angle;
+		Vec3 pos = player.position().add(-Math.sin(yaw) * 2, 0, Math.cos(yaw) * 2);
+		mob.snapTo(pos.x, player.getY(), pos.z, player.getYRot(), 0);
+		if (mob instanceof Zombie zombie) {
+			zombie.setBaby(false);
+		}
+		ItemStack weaponStack = new ItemStack(weapon);
+		if (sharpness) {
+			weaponStack.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 5);
+		}
+		mob.setItemSlot(EquipmentSlot.MAINHAND, weaponStack);
+		mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(head)); // a head item: the sun doesn't set it on fire
+		Minions.spawn(mob, player, seconds);
+		colorParticles(level, pos.add(0, 1.0, 0), 12, 0.3, 0.6);
+		GemParticles.send(level, ParticleTypes.SOUL, pos.x, pos.y + 0.5, pos.z, 6, 0.3, 0.3, 0.3, 0.02);
+	}
+
+	@Override
+	protected String passiveDescription() {
+		return "50% less hunger";
+	}
+
+	@Override
+	protected void passive(ServerPlayer player) {
+		// nothing every tick: mixin/PlayerMixin halves food exhaustion while passiveActive
+	}
+
+	/** mixin/PlayerMixin: food exhaustion for an action, halved with the passive. */
+	public static float exhaustion(ServerPlayer player, float amount) {
+		return Gems.UNDEAD_GEM.passiveActive(player) ? amount * HUNGER_FACTOR : amount;
+	}
+}

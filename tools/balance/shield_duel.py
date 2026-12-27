@@ -11,12 +11,12 @@ SHIELD_DOWN = 5.0      # s an axe disables a shield
 HEALTH = 20.0
 
 
-def hit_damage(strength_bonus, crit):
+def hit_damage(strength_bonus, crit, armor_scale=1.0):
     base = 1 + 7 + strength_bonus           # player 1 + netherite sword 7 + strength
     if crit:
         base *= 1.5                         # Player.attack: crit multiplies the base damage only
     damage = base + 3.0                     # Sharpness V: 0.5 * 5 + 0.5, not multiplied by crit
-    armor, toughness = 20.0, 12.0           # full netherite (CombatRules.getDamageAfterAbsorb)
+    armor, toughness = 20.0 * armor_scale, 12.0  # full netherite (CombatRules.getDamageAfterAbsorb); armor_scale: vitality shred
     real_armor = min(max(armor - damage / (2 + toughness / 4), armor * 0.2), 20)
     damage *= 1 - real_armor / 25
     return damage * (1 - 16 / 25)           # Protection IV x 4 = 16 (getDamageAfterMagicAbsorb)
