@@ -106,6 +106,7 @@ public final class GemKeeper {
 		GravityGem.init();
 		SpeedGem.init();
 		VitalityGem.init();
+		UndeadGem.init();
 		Minions.init();
 		ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
 			SavedGem saved = KEPT_ON_DEATH.remove(oldPlayer.getUUID());

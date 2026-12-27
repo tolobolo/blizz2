@@ -1,6 +1,8 @@
 package com.emrys.blizz_smp.gem;
 
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.world.food.FoodData;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -24,13 +26,14 @@ import net.minecraft.world.phys.Vec3;
  * Primary: summon 2 skeletons for 10 s (bows). Secondary: summon 4 zombies for 15 s, each with a netherite sword with
  * Sharpness V (user: "max damage sword"). Both like the village golem (Minions): they go for whoever hit you or whom
  * you hit, never hurt you or each other, drop nothing; they wear their own head so the sun doesn't burn them.
- * Passive (off hand): 50 % less hunger from actions (sprinting, jumping, attacking, mining, swimming:
- * Player.causeFoodExhaustion, mixin/PlayerMixin). Healing from a full food bar costs the same as always.
+ * Passive (off hand): hunger drain: every melee hit on a player takes 1/6 of a full saturation bar (20 / 6) away, so
+ * 6 hits empty it (user's numbers); with no saturation left, a hit takes 1 food point (half a drumstick) instead.
+ * Saturation is what makes natural healing fast, and food 6 or less stops sprinting.
  */
 public class UndeadGem extends Gem {
 	private static final int SKELETON_SECONDS = 10;
 	private static final int ZOMBIE_SECONDS = 15;
-	public static final float HUNGER_FACTOR = 0.5F;
+	private static final float SATURATION_PER_HIT = 20.0F / 6;
 
 	public UndeadGem() {
 		// 2 skeletons x ~7 shots in 10 s x ~4 damage = ~52 damage = 26 hearts
@@ -108,18 +111,29 @@ public class UndeadGem extends Gem {
 		GemParticles.send(level, ParticleTypes.SOUL, pos.x, pos.y + 0.5, pos.z, 6, 0.3, 0.3, 0.3, 0.02);
 	}
 
+	public static void init() {
+		// passive: melee hits (direct entity = the player, not blocked) drain the target's hunger
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+			if (blocked || !(source.getEntity() instanceof ServerPlayer player) || source.getDirectEntity() != player
+				|| !(entity instanceof ServerPlayer target) || target == player || !Gems.UNDEAD_GEM.passiveActive(player)) {
+				return;
+			}
+			FoodData food = target.getFoodData();
+			if (food.getSaturationLevel() > 0) {
+				food.setSaturation(Math.max(0, food.getSaturationLevel() - SATURATION_PER_HIT));
+			} else {
+				food.setFoodLevel(Math.max(0, food.getFoodLevel() - 1));
+			}
+		});
+	}
+
 	@Override
 	protected String passiveDescription() {
-		return "50% less hunger";
+		return "Hits drain the enemy's hunger (6 hits = no saturation)";
 	}
 
 	@Override
 	protected void passive(ServerPlayer player) {
-		// nothing every tick: mixin/PlayerMixin halves food exhaustion while passiveActive
-	}
-
-	/** mixin/PlayerMixin: food exhaustion for an action, halved with the passive. */
-	public static float exhaustion(ServerPlayer player, float amount) {
-		return Gems.UNDEAD_GEM.passiveActive(player) ? amount * HUNGER_FACTOR : amount;
+		// nothing every tick: the AFTER_DAMAGE listener in init() checks passiveActive
 	}
 }

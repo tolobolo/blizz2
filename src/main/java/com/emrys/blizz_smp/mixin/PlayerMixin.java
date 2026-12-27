@@ -2,8 +2,6 @@ package com.emrys.blizz_smp.mixin;
 
 import com.emrys.blizz_smp.gem.ShadowGem;
 import com.emrys.blizz_smp.gem.SuperAttack;
-import com.emrys.blizz_smp.gem.UndeadGem;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Strength gem super attack: the main hit of a melee attack (not the sweep) does double damage.
  * Shadow gem: a critical hit or a mace smash attack ends true invisibility.
- * Undead gem: less food exhaustion.
  */
 @Mixin(Player.class)
 public class PlayerMixin {
@@ -33,12 +30,6 @@ public class PlayerMixin {
 			damage *= SuperAttack.useCharge(player);
 		}
 		return original.call(target, source, damage);
-	}
-
-	/** Undead gem passive: less hunger from actions. */
-	@ModifyVariable(method = "causeFoodExhaustion", at = @At("HEAD"), argsOnly = true)
-	private float blizz_smp$lessHunger(float amount) {
-		return (Object) this instanceof ServerPlayer player ? UndeadGem.exhaustion(player, amount) : amount;
 	}
 
 	@Inject(method = "attackVisualEffects", at = @At("HEAD"))

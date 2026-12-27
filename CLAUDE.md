@@ -259,9 +259,11 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     by hand: 20 health, no armor). Both via `Minions` (like the village golem: target = who hit the owner / whom the
     owner hit in the last 5 s, else follow; never hurt the owner or each other (ALLOW_DAMAGE, also their arrows);
     dying drops nothing (ALLOW_DEATH -> discard); tag `blizz_smp_minion`, removed on load/server stop/owner gone;
-    they wear their own head (zombie head / skeleton skull) so the sun doesn't burn them). Passive = 50 % less
-    hunger from actions (`mixin/PlayerMixin` on `Player.causeFoodExhaustion`: sprint, jump, attack, mine, swim);
-    healing from a full food bar costs the same (FoodData adds that itself), so it barely changes fights.
+    they wear their own head (zombie head / skeleton skull) so the sun doesn't burn them). Passive = hunger drain
+    (user's design, NOT less hunger for yourself): every melee hit on a player (AFTER_DAMAGE, direct entity = you)
+    takes 20/6 saturation, so 6 hits empty a full saturation bar; at 0 saturation a hit takes 1 food point instead.
+    Saturation = fast natural healing; food <= 6 = no sprinting. Not simulated (user: hard to test; fine with the
+    strong summons).
 - Aimed primaries use `GravityGem.findTarget`: the entity the player really hit in the last 2 ticks (Fabric
   AttackEntityCallback, hooked at Player.attack HEAD; the attack packet comes just before the punch packet) if it is in
   range (+1 for lag), else a server raycast with every hitbox 0.5 bigger on each side (`AIM_MARGIN`: a player is 1.6
