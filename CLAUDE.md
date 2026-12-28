@@ -405,7 +405,9 @@ damage + 0.5 s per block (before that 1.5 s / 0.75 s); it ignored armor, so norm
 `gem.png` is the source: 3 frames of 16x16, left to right alive, cracked, dead (orange).
 Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [saturation] [brightness]` writes
 (white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`, dark red: `vampire 350 1.0 0.6`, teal: `turtle 165 0.8 0.9`, pink: `heart 325 0.75 1.1`, brown: `archer 25 0.6 0.6`, light blue: `ice 195 0.45 1.3`, pale gold: `vitality 45 0.55 1.35`, dark green: `undead 100 0.5 0.55`; saturation 0 = gray scale)
-`<name>_gem_alive/cracked/dead.png`. Then add `models/item/<name>_gem_*.json` (copy strength's), add the gem to
+`<name>_gem_alive/cracked/dead.png`. Then add `models/item/<name>_gem_*.json` (copy strength's: parent
+`blizz_smp:item/gem_held` = item/generated, third person held like a bow (like vanilla bow.json, tuned in-game by the user: rotation [-85, 260, -40], translation [0, -2.5, 0.5], scale 0.5; the left hand mirrors it the way bow.json does), so it looks held instead of
+hovering over the hand; first person stays vanilla, user 2026-12-28), add the gem to
 `GEMS` in `tools/gen_item_models.py` and run it. The stage is the 2nd custom_model_data string
 ("alive"/"cracked"/"dead"), set by the server (`Gem.updateDisplay`).
 
