@@ -83,7 +83,9 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     The primary can be missing too (`hasPrimary` false; no gem uses that right now): left-click does nothing, tooltip "none yet".
     Plain right-click does nothing.
   - **Passive** (was called "secondary" before): ONLY active while the gem is in the off hand.
-- Balance: each gem should be about as strong as a shield, not stronger.
+- Balance (2026-12-27/28): passives about as strong as the speed passive (see "Passive balance"); ability cooldowns
+  from the formula in "Cooldowns" (~60 damage/healing per minute against diamond + Protection IV). (Was "as strong
+  as a shield": dropped, the models can't count movement around a blocking player.)
 - Lives: 0-4, stored on the player. 0 = dead (gem does nothing), 1-2 = cracked (ONLY the primary: no secondary,
   no passive; `Gem.passiveActive` / `Gem.use`), 3-4 = alive (everything). New players start with 4. Shown by the gem texture and in the tooltip.
   Killed by a player (also indirectly: arrows, true fire... = the damage source's causing entity): -1 life, and the
@@ -106,8 +108,8 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     super attack: shift + right-click charges it, the next melee hit with any item does double damage (main target
     only, not the sweep); the secondary cooldown starts after that hit (`Gem.startSecondaryCooldown`); the charge is
     lost if the gem is cracked/dead. Passive +2 attack damage (= the speed passive, the balance measure; +4 for a moment; see "Passive balance"; transient ATTACK_DAMAGE modifier, NOT the Strength
-    effect: effects don't stack, so a Strength II potion made the gem useless; was Strength II = +6. +2 = about a shield:
-    `tools/balance/shield_duel.py`). Shows a Strength icon (`Gem.keepStat`: a fake effect sent only to the player's
+    effect: effects don't stack, so a Strength II potion made the gem useless; was Strength II = +6. +2 = the speed passive, the measure;
+    `tools/balance/exchange_duel.py`). Shows a Strength icon (`Gem.keepStat`: a fake effect sent only to the player's
     client, infinite time, changes nothing; the user found an invisible stat felt weak).
   - Speed gem (yellow): primary = shadow step (user, 2026-12-27; was mark and recall, before that
     Haste V): the player/mob aimed at within 8 blocks (`findTarget(player, 8)`) - you teleport 1.2 blocks behind it
@@ -193,7 +195,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     entity ids; real equipment is re-sent when it ends), mobs notice you like a naked invisible player
     (`mixin/LivingEntityMixin`). Ends only on a critical hit or a mace smash attack (a sprinting smash is no crit) (`mixin/PlayerMixin`, attackVisualEffects) or after 30 s;
     the secondary cooldown (40 s) starts then (`Gem.startSecondaryCooldown` counts only the cooldown). In memory only. No particles while hidden (on purpose). Passive Invisibility (armor shows).
-  - Village gem (green): primary = Regeneration III for 5 s (heals ~8; cooldown 4 s by the rule, healing counted
+  - Village gem (green): primary = Regeneration III for 5 s (heals ~8; cooldown 3 s by the formula, healing counted
     like damage; heart particles). Secondary (was the primary until 2026-12-23) = summon an iron golem for 15 s (tag `blizz_smp_golem`). It attacks whoever hit the
     player or whom the player hit (last 5 s), never the player, follows the player, then poofs. Vanilla attack damage 15
     (hits 7.5-21.5; was 5, then 8: the user wanted a real golem, it is easy to kill and lasts 15 s), movement speed 0.35 (vanilla 0.25, keeps up), vanilla knockback (vanilla's fixed 0.4 upward push in
@@ -286,7 +288,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     bar shows it, anyone hitting them profits); one stack melts every 3 s without a hit (user: like the ice frost).
     6 % x max 4 (was 12 % x 6, then 8 % x 6), see "Passive balance".
   - Undead gem (dark green, `recolor_gem.py undead 100 0.5 0.55`): primary = 2 skeletons with bows for 10 s; secondary
-    = 4 zombies for 15 s with netherite swords Sharpness V (user: "max damage sword"; ~13 damage a hit; 60 s cooldown
+    = 4 zombies for 15 s with netherite swords Sharpness V (user: "max damage sword"; ~13 damage a hit; 36 s cooldown by the formula (was 60 by hand)
     by hand: 20 health, no armor). Both via `Minions` (like the village golem: target = who hit the owner / whom the
     owner hit in the last 5 s, else follow; never hurt the owner or each other (ALLOW_DAMAGE, also their arrows);
     dying drops nothing (ALLOW_DEATH -> discard); tag `blizz_smp_minion`, removed on load/server stop/owner gone;
@@ -326,6 +328,15 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
 - Show-only floating items (fire orb, void daggers): `Displays.spawn` (tag `blizz_smp_display`); GemKeeper removes
   tagged leftovers (displays, golems, fire orb) when entities load.
 - Not decided yet: more gem types, crafting recipes.
+- Open / to do (2026-12-28):
+  - DEPLOY: the test server still runs the 2026-12-27 08:39 build; everything after it (ice frost, vitality, undead,
+    all balance changes, speed/turtle/heart/archer/void/gravity/fire reworks, gems held like a bow) waits until the user
+    is on the Mac's Wi-Fi. Needs the new jar AND server.properties `resource-pack-sha1` = resourcepack/*.sha1
+    (e04463b5..., already in README.md).
+  - Nothing tested in a real fight yet (the user tested everything alone: it works).
+  - Ideas not built: gravity smash only from 3+ blocks (if small drops waste it), a `/gem trust` list for friends
+    (traps / area effects; now only vanilla teams protect from bear traps).
+  - The user's local test pack `~/.minecraft/resourcepacks/gem_hold_test` (live-editing the hold) can be deleted.
 
 ### Passive balance (2026-12-27)
 MEASURE = the speed passive (axe at sword speed = sword +2 damage = strength +2): the user tested it, finds it
