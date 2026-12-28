@@ -178,8 +178,12 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     Dagger item = echo shard with custom_model_data ["void_dagger"] (`VoidDagger.dagger()`, show only, never given
     out; texture `void_daggers.png` by the user, tip at the top); model `void_dagger.json` sets "fixed" to no rotation.
     (The secondary was a free ender pearl for a while on 2026-12-23; removed.)
-    Passive = ender pearl master: own pearls do no damage on landing (`mixin/ThrownEnderpearlMixin`) and the pearl
-    cooldown is halved, 0.5 s (`mixin/UseCooldownMixin`; the server sends cooldowns to the client).
+    Passive = void touch (user, 2026-12-28; was ender pearl master: no pearl landing damage + half pearl cooldown,
+    weak with pearls limited on the server; its mixins are gone): every melee hit (AFTER_DAMAGE, direct entity = the
+    player, not blocked) gives the target -2 attack damage for 2 s (transient ATTACK_DAMAGE modifier `void_gem_weaken`,
+    `VoidGem.tickWeaken`; a 2 s Weakness icon is sent to a hit player's screen, show only, not if they have real
+    Weakness). Exchange model: +0.55 / +0.96 per exchange (speed +0.76 / +1.29): a bit under speed, the first hit
+    back in an exchange isn't weakened.
     (User first wanted "walk through leaves": impossible without the mod on the client, because each client
     computes its own collisions. Don't retry that.)
   - Shadow gem (black): primary = blindness 10 s on the player/mob you hit (crosshair within your reach,
@@ -229,18 +233,21 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     +6 max health, filled, for the same 30 s (real stealing) (transient modifier, health clamped;
     `HeartGem.tickHearts`). Secondary = +10 hearts max health for 15 s, filled at once (was +5 for 30 s: only 17 per minute). Passive = regeneration 1 health every 5 s
     (0.2/s, off hand OR main hand; was +3 hearts like the turtle's, the user wanted its own; see "Passive balance").
-  - Archer gem (brown, `recolor_gem.py archer 25 0.6 0.6`): primary = arrow rain where you look (20 blocks: entity
-    via `GravityGem.findTarget(player, 20)`, else the block hit; the sky does nothing, no cooldown): 15 arrows over 2 s
-    in a 3-block circle from 12 blocks up (`ArcherGem.tickArcher`), owned by you, never hurt you (Fabric
-    ALLOW_DAMAGE), can't be picked up, tag `blizz_smp_rain`, removed 3 s after spawning / on server stop / on load.
-    Secondary = rapid fire 5 s (+20 s cooldown by hand): any bow tap is full power, a crossbow in a hand reloads itself
-    the tick after a shot (`mixin/CrossbowItemInvoker` -> `CrossbowItem.tryLoadProjectiles`, like a finished charge,
-    uses arrows). Passive = like Quick Charge I: crossbow charge -5 ticks (`mixin/CrossbowItemMixin` on
-    `getChargeDuration`, stacks with the enchantment) and bows 25 % faster (`mixin/BowItemMixin` wraps
-    `BowItem.getPowerForTime` in releaseUsing with pull time x 5/4: full power at 0.8 s; the server works out the
-    power from the use time). (The passive was 4x bow + crossbow self-reload for a moment: the user found it too
-    much.) Vanilla clients still animate the pull/charge at normal speed; the server decides the shot. Both bows and
-    crossbows on purpose (user: an ability for only one of them felt weird). Power shot = maybe later.
+  - Archer gem (brown, `recolor_gem.py archer 25 0.6 0.6`), being remade as a ranger/rogue (user, 2026-12-28):
+    primary = poison dart: the player/mob aimed at within 15 blocks (`findTarget(player, 15)`, instant: the old arrow
+    rain was too inconsistent) gets Poison II + Slowness I for 5 s; a miss does nothing.
+    Secondary = rapid fire 5 s (+20 s by hand), TO BE REPLACED (user: broken with no hit immunity, useless with it;
+    potion belt and vanish (too much like shadow) were turned down): any bow tap is full power
+    (`mixin/BowItemMixin` -> `ArcherGem.bowTicks`), a crossbow in a hand reloads itself the tick after a shot
+    (`mixin/CrossbowItemInvoker` -> `CrossbowItem.tryLoadProjectiles`).
+    Passive = hunter's mark (was Quick Charge I + bows 25 % faster; `CrossbowItemMixin` is gone): the first hit
+    (melee, or an arrow you shot; AFTER_DAMAGE, not blocked) when the mark is ready marks that target for 20 s:
+    vanilla Glowing (everyone sees it through walls) and your hits on it do +35 %: an extra hit of 35 % of the damage
+    that landed (`blizz_smp:hunter_mark`: bypasses_armor + bypasses_enchantments + bypasses_cooldown, causing entity
+    you, no direct entity, so other passives don't see it). Then 30 s until the next mark ("mark" timer, `extraTimers`;
+    user: tactical, whom do you mark). Only YOUR hits get the bonus. Exchange model: +X % while marked x 2/3 uptime:
+    +35 % = +0.66 per exchange, +40 % = +0.75 (speed +0.76); 35 % because the glow is worth something too.
+    Old rain arrows (tag `blizz_smp_rain`) are still removed when found on load.
   - Ice gem (light blue, `recolor_gem.py ice 195 0.45 1.3`): primary = ice prison: the player/mob you hit
     (`findTarget(player, 3)`; was 2 blocks + feet max 2 apart: most real hits failed) and YOU are boxed in together for 5 s
     (user: a cage fight): packed ice shell around a 5 x 5 wide, 3 high room centred between you (was 3 x 3) (walls, roof, floor; only into
@@ -300,7 +307,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   Each gem has a particle colour (`Gem` constructor):
   strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls where you blink from, yellow swirls + electric sparks on the target you hit; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
-  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown swirls on the ground + end-rod sparks up where the rain starts; ice: light blue swirls + packed ice bits on the prison; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
+  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown + poison-green swirls on the dart's target; ice: light blue swirls + packed ice bits on the prison; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
   Every gem: a puff of its colour when the cooldown is over ("ready", `Gem.tickReady`).
 - Cooldown text: while the primary/secondary (or a gem's extra timer from `extraTimers`, e.g. buff's double jump) is on
@@ -332,14 +339,18 @@ Results (lead per exchange 3-5 | 6-8 hits; speed +0.76 | +1.29):
 - Heart regeneration 0.2/s: +0.45 | +0.88 (0.3/s was far too strong in the combo model).
 - Turtle: per exchange ~0 (full healing hides extra hearts), so fights to the death (`HEAL_BETWEEN` 1, `rate()`)
   vs no passive: +3 hearts 81 %, +5 90 %, speed 82 %, heart regen 0.2/s 82 %, vampire 10 % + combo 91 %. +3 kept.
-- Buff, shadow, gravity, village, fire, void, archer, undead: not measured / weaker on purpose (see the gem notes).
+- Void touch (-2 attack damage on the target for 2 s): +0.55 | +0.96.
+- Undead and village: FINE (user, 2026-12-28): they're special. Undead's summons can be really strong; village's
+  passive is weak in a fight but good outside it (trading, items not used up).
+- Buff, shadow: fine (user). Gravity: mace smash every 30 s, fire: evaporate, both situational (user's picks).
+- Archer hunter's mark: +35 % for 20 s every 30 s ~ speed (see the archer notes).
 
 ### Cooldowns
 Formula (2026-12-27, agreed with the user): the WHOLE cycle (effect + cooldown) = the ability's TYPICAL value in
 points, 1 point = 1 s, against the SMP's kit (diamond armor + Protection IV, diamond sword Sharpness V = 10 damage):
 - damage = what really lands. True damage (bypasses_armor + bypasses_enchantments: void daggers, vampire feast,
   true fire, defeat evil / blast zone) counts fully; gem ability hits (`GemStrike`: shadow step, buff dash, strength
-  super hit, archer rain, undead minions, village golem) ignore Protection but not armor; everything else loses
+  super hit, undead minions, village golem) ignore Protection but not armor; everything else loses
   both (Protection IV alone = x0.36).
 - healing: 1 point per health. Movement given or taken: 0.5 per block.
 - typical, not the best case (no crit + Strength II; summons: the hits they usually land before dying).
@@ -371,7 +382,7 @@ damage + 0.5 s per block (before that 1.5 s / 0.75 s); it ignored armor, so norm
 | Turtle secondary | shield wall, only axes break it (hand) | 15 s (or 5 axe hits) | 40 s |
 | Heart | steal 3 max hearts for 30 s, you get them filled = 6 + 6 = 12 (user's limit: max 3 hearts) | 30 s | 3 s |
 | Heart secondary | +10 full hearts = 20 health | 15 s | 5 s |
-| Archer | arrow rain ~3 hits ignoring Protection = ~3 (minimum cycle 5) | 2 s | 3 s |
+| Archer | poison dart: Poison II 5 s ~8 (Prot IV ~3) + Slowness I ~4 blocks (2) = ~5 (minimum cycle 5) | 5 s | 3 s |
 | Archer secondary | rapid fire 5 s (hand) | 5 s | 20 s |
 | Ice | prison: 28 blocks = 14 | 5 s | 9 s |
 | Ice secondary | ice storm (hand) | 15 s | 30 s |

@@ -1,5 +1,11 @@
 package com.emrys.blizz_smp.gem;
 
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.resources.Identifier;
+import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import com.emrys.blizz_smp.BlizzSmp;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
@@ -43,8 +49,9 @@ import java.util.UUID;
  *   looks, thrown ones where they fly (VoidDagger: crossed item displays). A thrown dagger is no entity, only a
  *   picture the server moves (2 blocks/tick, 64 blocks) and checks for hits.
  *   (Until 2026-12-23 the secondary was a free ender pearl.)
- * Passive (off hand): ender pearl master: your ender pearls don't hurt you (mixin/ThrownEnderpearlMixin)
- *   and their cooldown is half as long, 0.5 s instead of 1 s (mixin/UseCooldownMixin).
+ * Passive (off hand): void touch: every melee hit weakens the target, -2 attack damage for 2 s (user, 2026-12-28; was
+ *   ender pearl master, weak with pearls limited on the server). Mirror of the strength/speed passive: their hits
+ *   back are 2 weaker, and most come within 2 s of yours.
  */
 public class VoidGem extends Gem {
 	public static final float DAGGER_DAMAGE = 5.0F;
@@ -133,7 +140,7 @@ public class VoidGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "Ender pearls don't hurt you, half pearl cooldown";
+		return "Your hits weaken: -2 attack damage for 2s";
 	}
 
 	/** Player -> daggers circling them, not thrown yet. In memory only. */
@@ -277,6 +284,51 @@ public class VoidGem extends Gem {
 
 	@Override
 	protected void passive(ServerPlayer player) {
-		// nothing to do every tick: the mixins check passiveActive when a pearl is thrown / lands
+		// nothing every tick: the AFTER_DAMAGE listener in init() checks passiveActive
+	}
+
+	private static final Identifier WEAKEN_ID = BlizzSmp.id("void_gem_weaken");
+	private static final AttributeModifier WEAKEN = new AttributeModifier(WEAKEN_ID, -2.0, AttributeModifier.Operation.ADD_VALUE);
+	private static final int WEAKEN_TICKS = 40;
+	/** Weakened entities -> server tick when it ends. In memory; the modifier is transient. */
+	private static final Map<UUID, Weakened> WEAKENED = new HashMap<>();
+	private record Weakened(LivingEntity entity, long until) {
+	}
+
+	public static void init() {
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+			if (blocked || !(source.getEntity() instanceof ServerPlayer player) || source.getDirectEntity() != player
+				|| entity == player || !entity.isAlive() || !Gems.VOID_GEM.passiveActive(player)) {
+				return;
+			}
+			AttributeInstance attack = entity.getAttribute(Attributes.ATTACK_DAMAGE);
+			if (attack == null) {
+				return;
+			}
+			if (!attack.hasModifier(WEAKEN_ID)) {
+				attack.addTransientModifier(WEAKEN);
+			}
+			WEAKENED.put(entity.getUUID(), new Weakened(entity, player.level().getServer().getTickCount() + WEAKEN_TICKS));
+			// a Weakness icon for 2 s on the target's screen (shows only; not if they have real Weakness)
+			if (entity instanceof ServerPlayer hit && !hit.hasEffect(MobEffects.WEAKNESS)) {
+				hit.connection.send(new ClientboundUpdateMobEffectPacket(hit.getId(),
+					new MobEffectInstance(MobEffects.WEAKNESS, WEAKEN_TICKS, 0, true, false, true), false));
+			}
+		});
+	}
+
+	/** Every server tick: void touch wears off. */
+	public static void tickWeaken(MinecraftServer server) {
+		long now = server.getTickCount();
+		WEAKENED.values().removeIf(weakened -> {
+			if (now < weakened.until() && weakened.entity().isAlive() && !weakened.entity().isRemoved()) {
+				return false;
+			}
+			AttributeInstance attack = weakened.entity().getAttribute(Attributes.ATTACK_DAMAGE);
+			if (attack != null) {
+				attack.removeModifier(WEAKEN_ID);
+			}
+			return true;
+		});
 	}
 }

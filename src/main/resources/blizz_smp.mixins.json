@@ -9,7 +9,6 @@
 		"ClientboundSetEquipmentPacketMixin",
 		"ConsumableMixin",
 		"CrossbowItemInvoker",
-		"CrossbowItemMixin",
 		"InventoryMixin",
 		"ItemConsumeMixin",
 		"LargeFireballMixin",
@@ -17,9 +16,7 @@
 		"PlayerMixin",
 		"ServerGamePacketListenerImplMixin",
 		"ShulkerBoxSlotMixin",
-		"SlotMixin",
-		"ThrownEnderpearlMixin",
-		"UseCooldownMixin"
+		"SlotMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

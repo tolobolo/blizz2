@@ -61,6 +61,7 @@ public final class GemKeeper {
 			FireGem.tickCharge(server);
 			FireGem.tickBurning(server);
 			VoidGem.tickDaggers(server);
+			VoidGem.tickWeaken(server);
 			BuffGem.tickWebs(server);
 			ShadowGem.tickHidden(server);
 			VillageGem.tickGolems(server);
@@ -106,6 +107,7 @@ public final class GemKeeper {
 		GravityGem.init();
 		SpeedGem.init();
 		VitalityGem.init();
+		VoidGem.init();
 		UndeadGem.init();
 		Minions.init();
 		ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
