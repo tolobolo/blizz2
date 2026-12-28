@@ -236,16 +236,24 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   - Archer gem (brown, `recolor_gem.py archer 25 0.6 0.6`), being remade as a ranger/rogue (user, 2026-12-28):
     primary = poison dart: the player/mob aimed at within 15 blocks (`findTarget(player, 15)`, instant: the old arrow
     rain was too inconsistent) gets Poison II + Slowness I for 5 s; a miss does nothing.
-    Secondary = rapid fire 5 s (+20 s by hand), TO BE REPLACED (user: broken with no hit immunity, useless with it;
-    potion belt and vanish (too much like shadow) were turned down): any bow tap is full power
-    (`mixin/BowItemMixin` -> `ArcherGem.bowTicks`), a crossbow in a hand reloads itself the tick after a shot
-    (`mixin/CrossbowItemInvoker` -> `CrossbowItem.tryLoadProjectiles`).
+    Secondary = bear trap (user, 2026-12-28; replaced rapid fire + its BowItemMixin / CrossbowItemInvoker): placed
+    where the crosshair points (block clip up to 6 blocks, on top of the block; pointing at a wall: dropped to its
+    foot), so others can't easily see where it went. Only the owner sees it (brown swirls every 0.5 s via
+    `GemParticles.sendTo`, placing sound sent only to them). The first other player (not creative/spectator, not
+    on the owner's vanilla team: `isAlliedTo`) stepping on it: 3 hearts of true damage (`blizz_smp:bear_trap`:
+    bypasses_armor + bypasses_enchantments + bypasses_cooldown, death message "slain by <owner>") and held in place
+    3 s (teleported back every tick, so knockback, wind charges and pearls don't free them). Up to 5 traps (a 6th
+    replaces the oldest), they last 5 min, removed if the owner logs out / changes gem / server stops (in memory).
+    No cooldown: charges, 5, one back every 15 s ("trap (n/5)" timer); by the formula one trap ~ 3 s stuck (~17
+    blocks = 8.5) + 6 true = ~15 s. Only players trigger traps (mobs don't waste them).
     Passive = hunter's mark (was Quick Charge I + bows 25 % faster; `CrossbowItemMixin` is gone): the first hit
     (melee, or an arrow you shot; AFTER_DAMAGE, not blocked) when the mark is ready marks that target for 20 s:
-    vanilla Glowing (everyone sees it through walls) and your hits on it do +35 %: an extra hit of 35 % of the damage
+    vanilla Glowing (everyone sees it through walls) and hits on it do +35 %: an extra hit of 35 % of the damage
     that landed (`blizz_smp:hunter_mark`: bypasses_armor + bypasses_enchantments + bypasses_cooldown, causing entity
     you, no direct entity, so other passives don't see it). Then 30 s until the next mark ("mark" timer, `extraTimers`;
-    user: tactical, whom do you mark). Only YOUR hits get the bonus. Exchange model: +X % while marked x 2/3 uptime:
+    user: tactical, whom do you mark). EVERY player's hits (melee or arrows) on a marked target get the bonus (user, 2026-12-28; 2v2 test with
+    opponents switching every exchange: mark for the ranger only -0.35 per exchange vs 2x strength, for the whole team
+    -0.11 = about even; in 1v1 no difference). Marking itself: only the archer's own hits. Exchange model: +X % while marked x 2/3 uptime:
     +35 % = +0.66 per exchange, +40 % = +0.75 (speed +0.76); 35 % because the glow is worth something too.
     Old rain arrows (tag `blizz_smp_rain`) are still removed when found on load.
   - Ice gem (light blue, `recolor_gem.py ice 195 0.45 1.3`): primary = ice prison: the player/mob you hit
@@ -355,7 +363,7 @@ points, 1 point = 1 s, against the SMP's kit (diamond armor + Protection IV, dia
 - healing: 1 point per health. Movement given or taken: 0.5 per block.
 - typical, not the best case (no crit + Strength II; summons: the hits they usually land before dying).
 - minimum cycle 5 s, and at least 3 s cooldown after an effect.
-- hand-picked where it can't be measured (invisibility, afterimage, webs, no knockback, rapid fire, ice storm,
+- hand-picked where it can't be measured (invisibility, afterimage, webs, no knockback, ice storm,
   turtle shield wall, the fireball: it also blows up terrain).
 The cooldown counts from when the effect is over: when used, the item cooldown is set to effect + cooldown
 (`Gem(id, name, colour, particleColour, effectSeconds, cooldownSeconds)`). History: 1 s per heart of the MOST raw
@@ -383,7 +391,7 @@ damage + 0.5 s per block (before that 1.5 s / 0.75 s); it ignored armor, so norm
 | Heart | steal 3 max hearts for 30 s, you get them filled = 6 + 6 = 12 (user's limit: max 3 hearts) | 30 s | 3 s |
 | Heart secondary | +10 full hearts = 20 health | 15 s | 5 s |
 | Archer | poison dart: Poison II 5 s ~8 (Prot IV ~3) + Slowness I ~4 blocks (2) = ~5 (minimum cycle 5) | 5 s | 3 s |
-| Archer secondary | rapid fire 5 s (hand) | 5 s | 20 s |
+| Archer secondary | bear trap: 3 s stuck (~17 blocks = 8.5) + 6 true = ~15 | charges: 5, one back every 15 s | - |
 | Ice | prison: 28 blocks = 14 | 5 s | 9 s |
 | Ice secondary | ice storm (hand) | 15 s | 30 s |
 | Vitality | defeat evil, typically 5-6 true | - | 6 s |

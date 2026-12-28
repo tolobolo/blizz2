@@ -23,4 +23,10 @@ public final class GemParticles {
 			}
 		}
 	}
+
+	/** The same, but only to one player (e.g. archer traps only their owner sees). */
+	public static void sendTo(ServerPlayer player, ParticleOptions particle, double x, double y, double z,
+		int count, double spreadX, double spreadY, double spreadZ, double speed) {
+		player.level().sendParticles(player, particle, true, true, x, y, z, count, spreadX, spreadY, spreadZ, speed);
+	}
 }
