@@ -148,7 +148,11 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     the head and grows: an item display entity moved every tick (entities can't ride players server-side), tagged
     `blizz_smp_fire_orb` and removed on load if left over. Explosion power 11.5 = fully charged TNT minecart
     (4 + 1.5 * 5), breaks blocks like TNT, no fire (`mixin/LargeFireballMixin`; our fireballs carry the entity tag
-    `blizz_smp_fire_gem`). Charge is lost if the gem changes or dies. Passive Fire Resistance.
+    `blizz_smp_fire_gem`). Charge is lost if the gem changes or dies. Passive Fire Resistance + evaporate (user, 2026-12-28: water is how
+    people get out of cobwebs): every second (`FireGem.evaporate`) the 3 nearest water blocks within 5 blocks
+    that were PLACED WITH A BUCKET in the last 30 s (`mixin/BucketItemMixin` on emptyContents -> `PLACED_WATER`,
+    in memory; user: farms, lakes and water sources stay) dry up (their flow drains by itself): water -> air,
+    waterlogged blocks -> not waterlogged. Fizz sound, no particles (passive rule).
   - Void gem (purple, was the first "shadow gem"): primary = the player/mob aimed at (3 blocks) gets Levitation I +
     Slowness X for 3 s (lifted ~2.8 blocks: under the 3 that hurt on landing; can't walk away, only fight back).
     Secondary (was the primary until 2026-12-23) = shift + right-click: 5 daggers appear and circle the player

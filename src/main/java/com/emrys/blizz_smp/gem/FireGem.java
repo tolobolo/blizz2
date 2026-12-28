@@ -1,7 +1,16 @@
 package com.emrys.blizz_smp.gem;
 
 import com.emrys.blizz_smp.BlizzSmp;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -41,7 +50,8 @@ import net.minecraft.world.phys.Vec3;
  *   and grows; it is only a display entity (no collisions), the real fireball is made when firing.
  *   The fireball explodes like a fully charged TNT minecart (power 11.5, breaks blocks, no fire;
  *   mixin/LargeFireballMixin). Charge state is in memory only.
- * Passive (off hand): Fire Resistance.
+ * Passive (off hand): Fire Resistance + evaporate: every second the 3 nearest water blocks placed with a bucket in
+ *   the last 30 s within 5 blocks of you dry up (user: water is how people get out of cobwebs; farms and lakes stay).
  */
 public class FireGem extends Gem {
 	/** Marks our fireballs (entity tags are saved with the entity). */
@@ -137,7 +147,7 @@ public class FireGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "Fire Resistance";
+		return "Fire Resistance; bucket water near you dries up";
 	}
 
 	/** Fireball: first call starts charging, a call when charged fires (true = start the secondary cooldown). */
@@ -260,5 +270,67 @@ public class FireGem extends Gem {
 	@Override
 	protected void passive(ServerPlayer player) {
 		keepEffect(player, MobEffects.FIRE_RESISTANCE, 0);
+		if (player.tickCount % EVAPORATE_TICKS == 0) {
+			evaporate(player);
+		}
+	}
+
+	private static final int EVAPORATE_TICKS = 20;
+	private static final int EVAPORATE_RADIUS = 5;
+	private static final int EVAPORATE_BLOCKS = 3;
+
+	/** Where water buckets were emptied -> server tick (mixin/BucketItemMixin). Only that water evaporates. In memory. */
+	private static final Map<GlobalPos, Long> PLACED_WATER = new HashMap<>();
+	private static final int PLACED_WATER_TICKS = 30 * 20;
+
+	public static void waterPlaced(ServerLevel level, BlockPos pos) {
+		long now = level.getServer().getTickCount();
+		PLACED_WATER.values().removeIf(tick -> now - tick > PLACED_WATER_TICKS);
+		PLACED_WATER.put(GlobalPos.of(level.dimension(), pos.immutable()), now);
+	}
+
+	/**
+	 * Dries up the nearest water placed with a bucket in the last 30 s around the player (user: so farms, lakes and
+	 * water sources stay; it's against the "water out of cobwebs" trick). Draining the source drains its flow.
+	 */
+	private static void evaporate(ServerPlayer player) {
+		ServerLevel level = player.level();
+		long now = level.getServer().getTickCount();
+		PLACED_WATER.values().removeIf(tick -> now - tick > PLACED_WATER_TICKS);
+		BlockPos center = player.blockPosition();
+		List<GlobalPos> water = new ArrayList<>();
+		for (GlobalPos placed : PLACED_WATER.keySet()) {
+			if (placed.dimension() == level.dimension() && placed.pos().distSqr(center) <= EVAPORATE_RADIUS * EVAPORATE_RADIUS) {
+				water.add(placed);
+			}
+		}
+		water.sort(Comparator.comparingDouble(placed -> placed.pos().distSqr(center)));
+		int drained = 0;
+		for (GlobalPos placed : water) {
+			if (drained >= EVAPORATE_BLOCKS) {
+				break;
+			}
+			PLACED_WATER.remove(placed);
+			BlockPos pos = placed.pos();
+			BlockState state = level.getBlockState(pos);
+			if (!drainable(state)) {
+				continue; // already gone (picked up again, replaced)
+			}
+			if (state.hasProperty(BlockStateProperties.WATERLOGGED)) {
+				level.setBlock(pos, state.setValue(BlockStateProperties.WATERLOGGED, false), Block.UPDATE_ALL);
+			} else {
+				level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+			}
+			level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.4F, 1.6F);
+			drained++;
+		}
+	}
+
+	/** Plain water, bubble columns and waterlogged blocks; not plants that only live in water (kelp, seagrass). */
+	private static boolean drainable(BlockState state) {
+		if (state.is(Blocks.WATER) || state.is(Blocks.BUBBLE_COLUMN)) {
+			return true;
+		}
+		return state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED);
 	}
 }
