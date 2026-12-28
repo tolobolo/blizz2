@@ -28,6 +28,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.item.MaceItem;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -109,7 +110,7 @@ public class GravityGem extends Gem {
 
 	@Override
 	protected String passiveDescription() {
-		return "No fall damage, less knockback";
+		return "No fall damage, less knockback, a falling hit is a mace smash (every 30s)";
 	}
 
 	@Override
@@ -221,6 +222,40 @@ public class GravityGem extends Gem {
 			}
 		}
 		return best;
+	}
+
+	private static final int SMASH_COOLDOWN_TICKS = 30 * 20;
+	/** Player -> server tick when the next mace smash is ready. In memory. */
+	private static final Map<UUID, Long> NEXT_SMASH = new HashMap<>();
+
+	/**
+	 * Gravity passive: every item is a mace, once every 30 s (user, 2026-12-28; was half a mace on every falling hit).
+	 * A melee hit while falling more than 1.5 blocks (MaceItem.canSmashAttack) gets the mace's fall bonus: +4 per block
+	 * for the first 3 blocks, +2 per block for the next 5, +1 per block after that; then 30 s until the next one.
+	 * Not with a real mace in hand (it has its own bonus). With the passive's no fall damage you can drop from anywhere.
+	 */
+	public static float maceBonus(ServerPlayer player) {
+		if (!Gems.GRAVITY_GEM.passiveActive(player) || !MaceItem.canSmashAttack(player)
+			|| player.getMainHandItem().getItem() instanceof MaceItem) {
+			return 0;
+		}
+		long now = player.level().getServer().getTickCount();
+		Long next = NEXT_SMASH.get(player.getUUID());
+		if (next != null && now < next) {
+			return 0;
+		}
+		NEXT_SMASH.put(player.getUUID(), now + SMASH_COOLDOWN_TICKS);
+		double fall = player.fallDistance;
+		double bonus = fall <= 3 ? 4 * fall : fall <= 8 ? 12 + 2 * (fall - 3) : 22 + (fall - 8);
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.MACE_SMASH_GROUND,
+			SoundSource.PLAYERS, 1.0F, 1.0F);
+		return (float) bonus;
+	}
+
+	@Override
+	protected Map<String, Long> extraTimers(ServerPlayer player) {
+		Long next = NEXT_SMASH.get(player.getUUID());
+		return next == null ? Map.of() : Map.of("mace smash", next);
 	}
 
 	@Override

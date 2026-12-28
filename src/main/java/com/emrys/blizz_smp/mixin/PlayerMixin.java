@@ -2,6 +2,7 @@ package com.emrys.blizz_smp.mixin;
 
 import com.emrys.blizz_smp.gem.ShadowGem;
 import com.emrys.blizz_smp.gem.GemStrike;
+import com.emrys.blizz_smp.gem.GravityGem;
 import com.emrys.blizz_smp.gem.SuperAttack;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -19,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Strength gem super attack: the main hit of a melee attack (not the sweep) does double damage.
  * Shadow gem: a critical hit or a mace smash attack ends true invisibility.
+ * Gravity gem passive: a falling hit with any item gets the mace's fall bonus, once every 30 s.
  */
 @Mixin(Player.class)
 public class PlayerMixin {
@@ -28,6 +30,7 @@ public class PlayerMixin {
 	)
 	private boolean blizz_smp$superAttack(Entity target, DamageSource source, float damage, Operation<Boolean> original) {
 		if ((Object) this instanceof ServerPlayer player && target instanceof LivingEntity && damage > 0) {
+			damage += GravityGem.maceBonus(player); // gravity passive: a falling hit is a mace smash, every 30 s
 			float factor = SuperAttack.useCharge(player);
 			if (factor > 1) {
 				float doubled = damage * factor;

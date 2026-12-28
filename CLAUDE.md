@@ -138,6 +138,11 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     Secondary = no knockback (knockback + explosion knockback resistance +1) for 10 s, + 20 s cooldown (by hand).
     Passive: no fall damage (Fabric ALLOW_DAMAGE, damage type `fall` only: pearl landings still hurt; added because
     the passive was the weakest) + 0.2 knockback resistance = half a full netherite set (netherite 0.1/piece, diamond 0).
+    + every item is a mace, once every 30 s (user, 2026-12-28; half a mace on every falling hit for a moment): a melee
+    hit with any item while falling > 1.5 blocks (`MaceItem.canSmashAttack`) gets the mace's fall bonus
+    (`GravityGem.maceBonus`, added in `mixin/PlayerMixin`'s hurtOrSimulate wrap): +4/block for the first 3, +2/block
+    for the next 5, +1/block after; mace smash sound; then 30 s ("mace smash" timer on the action bar, `extraTimers`);
+    not with a real mace in hand. Only the damage, no smash knockback around.
   - Fire gem (orange, = gem.png's own colour): primary = true fire: the player/mob aimed at (3 blocks, not through
     walls, `GravityGem.findTarget`; a miss does nothing) burns 5 s: 1 damage every 0.5 s with damage type
     `blizz_smp:true_fire` (tagged bypasses_armor + bypasses_enchantments + bypasses_cooldown + bypasses_shield, NOT is_fire, so Fire
