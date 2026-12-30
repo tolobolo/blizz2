@@ -40,7 +40,7 @@ public final class Minions {
 	}
 
 	/** The owner of a minion (also of the arrows it shoots), or null. */
-	private static @Nullable UUID ownerOf(@Nullable Entity entity) {
+	public static @Nullable UUID ownerOf(@Nullable Entity entity) {
 		Minion minion = entity == null ? null : MINIONS.get(entity.getUUID());
 		return minion == null ? null : minion.owner();
 	}
@@ -76,11 +76,14 @@ public final class Minions {
 				continue;
 			}
 			LivingEntity target = pickTarget(owner, mob);
+			if (target != null && Allies.areAllies(owner, target)) {
+				target = null; // never the owner's allies
+			}
 			if (target != null) {
 				mob.setTarget(target);
 			} else {
 				LivingEntity current = mob.getTarget();
-				if (current == owner || (current != null && minion.owner().equals(ownerOf(current)))) {
+				if (current == owner || (current != null && (minion.owner().equals(ownerOf(current)) || Allies.areAllies(owner, current)))) {
 					mob.setTarget(null);
 				}
 				if (mob.getTarget() == null && mob.distanceToSqr(owner) > 36) {

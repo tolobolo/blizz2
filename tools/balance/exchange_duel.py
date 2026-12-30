@@ -30,11 +30,13 @@ STACKS_FULL = 6
 
 class Fighter:
     def __init__(self, shield=False, strength=0, ice_bonus=None, shred=None, health=20.0, extra_hp=0.0,
-                 lifesteal=0.0, regen=0.0, combo_heal=0.0, shred_max=STACKS_FULL):
+                 lifesteal=0.0, regen=0.0, combo_heal=0.0, shred_max=STACKS_FULL,
+                 armor_loss=0.0, damage_mult=1.0):
         self.shield, self.strength, self.ice_bonus, self.shred = shield, strength, ice_bonus, shred
         self.hp = self.max_hp = health + extra_hp
         self.lifesteal, self.regen = lifesteal, regen
         self.shred_max = shred_max  # vitality: most shred stacks
+        self.armor_loss, self.damage_mult = armor_loss, damage_mult  # explosion gem's adrenaline: own armor -x, own damage x
         self.combo_heal = combo_heal  # vampire idea: heal this much when you land the 2nd hit of a combo
         self.stacks = 0          # frost/shred stacks ON me
         self.frozen_by_ice = False
@@ -52,8 +54,8 @@ def attack(me, other, rng):
         other.shield_ready = False
         return True
     crit = rng.random() < CRIT
-    armor_scale = 1.0 - (me.shred or 0.0) * other.stacks
-    damage = hit_damage(me.strength, crit, armor_scale)
+    armor_scale = (1.0 - (me.shred or 0.0) * other.stacks) * (1.0 - other.armor_loss)
+    damage = hit_damage(me.strength, crit, armor_scale) * me.damage_mult
     if me.ice_bonus is not None and other.stacks >= STACKS_FULL:
         damage += frost_damage(me.ice_bonus, me.strength, crit)
     if me.shred is not None or me.ice_bonus is not None:
@@ -150,6 +152,8 @@ CANDIDATES = {
     "strength": [(f"strength +{v}", {"strength": v}) for v in (2, 3, 4)],
     "vampire": [(f"vampire {v:.0%}", {"lifesteal": v}) for v in (0.08, 0.15, 0.30)],
     "turtle": [(f"turtle +{v / 2:g} hearts", {"extra_hp": v}) for v in (4, 6, 10)],
+    "adrenaline": [(f"adrenaline armor -{a:.0%} dmg +{d - 1:.0%}", {"armor_loss": a, "damage_mult": d})
+                   for a in (0.1, 0.2, 0.3) for d in (1.15, 1.25, 1.35, 1.5)],
     "heart": [(f"heart regen {v:.2f}/s", {"regen": v}) for v in (0.1, 0.2, 0.3)],
 }
 

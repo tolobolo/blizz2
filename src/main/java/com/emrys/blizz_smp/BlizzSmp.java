@@ -23,6 +23,7 @@ public class BlizzSmp implements ModInitializer {
 		GemKeeper.init();
 		Lives.init();
 		GemCommand.init();
+		com.emrys.blizz_smp.gem.Allies.init();
 		LOGGER.info("Blizz SMP loaded.");
 	}
 

@@ -177,6 +177,9 @@ public class VitalityGem extends Gem {
 	public static void init() {
 		// passive: armor shred on melee hits (direct entity = the player, not blocked)
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+			if (Allies.allyHit(source, entity)) {
+				return; // gems don't work on allies
+			}
 			if (blocked || !(source.getEntity() instanceof ServerPlayer player) || source.getDirectEntity() != player
 				|| entity == player || !entity.isAlive() || !Gems.VITALITY_GEM.passiveActive(player)) {
 				return;

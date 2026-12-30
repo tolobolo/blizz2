@@ -109,7 +109,7 @@ public class IceGem extends Gem {
 			Vec3 center = player.position();
 			for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class,
 				new AABB(center, center).inflate(STORM_RADIUS, 3.0, STORM_RADIUS),
-				e -> e != player && e.isAlive() && !e.isSpectator() && e.canFreeze()
+				e -> e != player && e.isAlive() && !e.isSpectator() && e.canFreeze() && !Allies.areAllies(player, e)
 					&& e.position().subtract(center).horizontalDistance() <= STORM_RADIUS)) {
 				entity.setTicksFrozen(Math.min(entity.getTicksFrozen() + FREEZE_PER_TICK, entity.getTicksRequiredToFreeze() + 2));
 			}
@@ -157,6 +157,9 @@ public class IceGem extends Gem {
 				&& source.getEntity() == entity));
 		// passive: frost hits (melee only: the direct entity is the player; never from our own frost damage)
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+			if (Allies.allyHit(source, entity)) {
+				return; // gems don't work on allies
+			}
 			if (blocked || source.is(FROST) || !(source.getEntity() instanceof ServerPlayer player) || source.getDirectEntity() != player
 				|| entity == player || !entity.isAlive() || !Gems.ICE_GEM.passiveActive(player) || !entity.canFreeze()) {
 				return;

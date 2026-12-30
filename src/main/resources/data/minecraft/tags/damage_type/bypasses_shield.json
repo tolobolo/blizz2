@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "blizz_smp:true_fire",
-    "blizz_smp:gem_arrow"
+    "blizz_smp:gem_arrow",
+    "blizz_smp:storm_lightning",
+    "blizz_smp:tornado"
   ]
 }

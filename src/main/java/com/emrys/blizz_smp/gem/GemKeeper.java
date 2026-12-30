@@ -63,6 +63,7 @@ public final class GemKeeper {
 			VoidGem.tickDaggers(server);
 			VoidGem.tickWeaken(server);
 			BuffGem.tickWebs(server);
+			BuffGem.tickDashes(server);
 			ShadowGem.tickHidden(server);
 			VillageGem.tickGolems(server);
 			VampireGem.tickBats(server);
@@ -74,6 +75,8 @@ public final class GemKeeper {
 			IceGem.tickFrost(server);
 			SpeedGem.tickSpeed(server);
 			VitalityGem.tickVitality(server);
+			StormGem.tickStorm(server);
+			ExplosionGem.tickExplosion(server);
 			Minions.tick(server);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
@@ -83,6 +86,8 @@ public final class GemKeeper {
 			ArcherGem.removeAll();
 			IceGem.removeAll();
 			VitalityGem.removeAll();
+			StormGem.removeAll();
+			ExplosionGem.removeAll();
 			Minions.removeAll();
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {

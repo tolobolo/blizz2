@@ -29,8 +29,12 @@ public class PlayerMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;hurtOrSimulate(Lnet/minecraft/world/damagesource/DamageSource;F)Z")
 	)
 	private boolean blizz_smp$superAttack(Entity target, DamageSource source, float damage, Operation<Boolean> original) {
-		if ((Object) this instanceof ServerPlayer player && target instanceof LivingEntity && damage > 0) {
+		if ((Object) this instanceof ServerPlayer player && target instanceof LivingEntity && damage > 0
+			&& !com.emrys.blizz_smp.gem.Allies.areAllies(player, target)) { // gems don't work on allies: a plain hit
 			damage += GravityGem.maceBonus(player); // gravity passive: a falling hit is a mace smash, every 30 s
+			if (com.emrys.blizz_smp.gem.Gems.EXPLOSION_GEM.passiveActive(player)) {
+				damage *= com.emrys.blizz_smp.gem.ExplosionGem.ADRENALINE_DAMAGE; // explosion passive: adrenaline junkie
+			}
 			float factor = SuperAttack.useCharge(player);
 			if (factor > 1) {
 				float doubled = damage * factor;

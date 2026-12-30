@@ -425,6 +425,62 @@
         }
       },
       {
+        "when": "storm_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/storm_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/storm_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/storm_gem_alive"
+          }
+        }
+      },
+      {
+        "when": "explosion_gem",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "cracked",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/explosion_gem_cracked"
+              }
+            },
+            {
+              "when": "dead",
+              "model": {
+                "type": "minecraft:model",
+                "model": "blizz_smp:item/explosion_gem_dead"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "blizz_smp:item/explosion_gem_alive"
+          }
+        }
+      },
+      {
         "when": "heart",
         "model": {
           "type": "minecraft:model",

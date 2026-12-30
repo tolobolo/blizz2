@@ -39,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
  *   A miss does nothing.
  * Secondary (shift + right-click): bat form for 5 s: you can fly (like creative flight, so vanilla clients can do
  *   it), you are invisible with a bat flying with you, Speed II, and your max health is 3 hearts while it lasts.
- *   Afterwards Slow Falling for 5 s, so the end of the flight doesn't kill you with 3 hearts.
+ *   Afterwards you just fall (user, 2026-12-29: no Slow Falling any more); fall damage counts from where the flight ended.
  * Passive (off hand): lifesteal: your melee hits heal you for 10 % of the damage they really did (after armor), and
  * a combo (2 hits in a row on the same target, at most 2 s apart, without it hitting you in between) heals 1 more.
  */
@@ -77,6 +77,9 @@ public class VampireGem extends Gem {
 
 	public static void init() {
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+			if (Allies.allyHit(source, entity)) {
+				return; // gems don't work on allies
+			}
 			if (damageTaken > 0 && source.getEntity() instanceof ServerPlayer player && source.getDirectEntity() == player
 				&& entity != player && Gems.VAMPIRE_GEM.passiveActive(player)) {
 				player.heal(damageTaken * LIFESTEAL);
@@ -240,7 +243,6 @@ public class VampireGem extends Gem {
 		player.removeEffect(MobEffects.SPEED);
 		player.resetFallDistance();
 		if (player.isAlive()) {
-			player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 5 * 20, 0));
 			player.sendSystemMessage(Component.literal("Bat form over").withStyle(ChatFormatting.GRAY), true);
 		}
 	}

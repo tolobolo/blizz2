@@ -177,7 +177,8 @@ public class GravityGem extends Gem {
 		if (hit != null) {
 			long age = player.level().getServer().getTickCount() - hit.tick();
 			double dist = Math.sqrt(hit.target().getBoundingBox().distanceToSqr(player.getEyePosition()));
-			if (age <= 2 && hit.target().isAlive() && hit.target().level() == player.level() && dist <= range + 1) {
+			if (age <= 2 && hit.target().isAlive() && hit.target().level() == player.level() && dist <= range + 1
+				&& !Allies.areAllies(player, hit.target())) {
 				return hit.target();
 			}
 		}
@@ -203,7 +204,7 @@ public class GravityGem extends Gem {
 		double bestDist = Double.MAX_VALUE;
 		for (LivingEntity e : player.level().getEntitiesOfClass(LivingEntity.class,
 			player.getBoundingBox().expandTowards(look.scale(reach)).inflate(AIM_MARGIN + 1.0),
-			e -> e != player && e.isAlive() && !e.isSpectator() && e.isPickable())) {
+			e -> e != player && e.isAlive() && !e.isSpectator() && e.isPickable() && !Allies.areAllies(player, e))) {
 			AABB box = e.getBoundingBox().inflate(AIM_MARGIN);
 			double dist;
 			if (box.contains(from)) {

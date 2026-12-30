@@ -94,6 +94,19 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
 - Heart, shown as "Book of Gem Regeneration" (texture `book_of_creation.png`; id stays `heart`): right-click for +1 life (capped at 4). Refused at 4 lives or without a gem.
   Recipe (`data/blizz_smp/recipe/heart.json`, picture `art/heart_recipe.png`), one column:
   netherite scrap / golden apple / netherite upgrade smithing template. For testing: `/gem lives <player> <0-4>`.
+- Gem teams (`gem/Allies.java`, user, 2026-12-30): `/ally invite <player>`, `/ally accept <player>` (60 s, in
+  memory), `/ally leave`, `/ally list` (online allies). For everyone, no size limit, invite + accept. (`/team` is
+  vanilla's, so `/ally`.) The team id is saved on each player (persistent attachment `blizz_smp:ally_team`, kept on
+  death). The ONLY thing a team does: gem abilities don't work on teammates; swords, bows etc. still hurt them
+  (user's wish: you can still fight your ally). How (`Allies.areAllies(a, b)`, also for summons via their owner):
+  `findTarget` skips allies (all aimed primaries); bear trap, tornado, ice storm freeze, void daggers, buff dash hits
+  skip them; minions and the golem never target them; on-hit passives (vitality, ice, void, undead, archer, vampire)
+  return early on an ally hit; Fabric ALLOW_DAMAGE cancels damage from a gem (our damage types = tag
+  `blizz_smp:gem_ability` (add every new damage type to it!), GemStrike hits, summons, fire gem fireball, ice storm
+  balls) between allies; PlayerMixin gives no mace bonus / super hit on an ally (a plain hit instead). NOT excluded:
+  the strength +2 attack damage and the speed axe speed (they change your own stats), cobweb walls, the fireball's
+  block damage / explosion push, the turtle shield wall / speed afterimage blocking an ally's hits.
+  Vanilla `/team` teams still protect from bear traps too (`isAlliedTo`).
 - `/gem give`, `/gem remove`, `/gem item` and `/gem lives` need op (permission level 2, like `/give`); `/gem get` doesn't.
 - Gem cycler, shown as "Book of Randomness" (`book_of_randomness.png`; id stays `gem_cycler`): right-click = the gem
   becomes a random other type right away (no wait since 2026-12-23; the user removed the 30 s timer), lives stay,
@@ -120,10 +133,15 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     projectile has a 50 % chance to miss (Fabric ALLOW_DAMAGE, breeze sound on a dodge). Passive = axes swing as fast as swords (transient ATTACK_SPEED ADD_VALUE modifier of 1.6 - the axe's own speed,
     only while an axe is in the main hand; netherite axe at 1.6/s = a sword with +2 damage = the strength passive,
     plus shield disabling every hit; no sweep). Was Speed I, then +7 % movement speed for a moment.
-  - Buff gem (white): primary = dash forward where you look (fall distance reset). Every living entity the player
-    passes through during the dash (0.75 s) is hit once, like by a netherite spear at that speed: 1 + relative speed
-    (blocks/s, from `getKnownSpeed`) x 1.2, needs >= 4.6 blocks/s, damage type `minecraft:spear`, capped at 20
-    (the real formula gives up to 49 at full dash speed). Secondary = cobweb wall: 3 wide x 3 high, 2 blocks in front
+  - Buff gem (white): primary = dash chain (user, 2026-12-29; a Lunge III spear lunges every jab, ~5 times on a full
+    food bar, so one dash per 11 s lost to it): 3 charges, one back every 4 s ("dash (n/3)" timer; empty = item cooldown
+    until the next one). A dash within 3 s of the last is the next step: 1st ~5 blocks (speed 0.83/tick) full hit,
+    2nd ~7 blocks (1.17) 70 % hit, 3rd ~14 blocks (2.33) 40 % hit (was 3-4-12, first two too weak; user: "one for damage, one for damage,
+    one to run away"; 6 blocks for the 2nd was hard to control). Fall distance reset. Every living entity passed
+    through during a dash (0.75 s) is hit once like by a netherite spear: 1 + relative speed (blocks/s, from
+    `getKnownSpeed`, counted as if at full dash speed so short dashes still hit hard) x 1.2, capped at 20, times the
+    step's factor (so 20 / 14 / 8); needs >= 2.3 blocks/s real speed; damage type `minecraft:spear`, ignores
+    Protection (`GemStrike`). Secondary = cobweb wall: 3 wide x 3 high, 2 blocks in front
     (nearest compass direction, from foot level up), only into air blocks; removed after 10 s if still cobwebs,
     all removed on server stop (`BuffGem.tickWebs` / `removeAllWebs`). Effect 10 s + 20 s cooldown (picked by hand).
     Passive Weaving + double jump: jump again in the air (from `ServerPlayer.getLastClientInput().jump()`; the key must
@@ -213,8 +231,8 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     creative-style flight (`Abilities.mayfly/flying` + `onUpdateAbilities`, works on vanilla clients), invisible,
     Speed II (doesn't change flight speed), a NoAI invulnerable bat (tag `blizz_smp_bat`) moved onto the player each
     tick, max health cut to 6 (transient MAX_HEALTH modifier). Ends after 5 s / death / gem change, and on logout +
-    server stop (`ServerPlayConnectionEvents.DISCONNECT`, SERVER_STOPPING) so nobody keeps the flight; then Slow
-    Falling 5 s (falling with 3 hearts would kill). Passive = lifesteal 10 % of melee damage really dealt + a combo (2 hits in a row on the same target, <= 2 s
+    server stop (`ServerPlayConnectionEvents.DISCONNECT`, SERVER_STOPPING) so nobody keeps the flight; then you just
+    fall (user, 2026-12-29: the Slow Falling 5 s afterwards is gone; fall damage counts from where the flight ended). Passive = lifesteal 10 % of melee damage really dealt + a combo (2 hits in a row on the same target, <= 2 s
     apart, it didn't hit you in between) heals 1 more (`COMBOS`, in memory) (see "Passive balance"; history:
     (Fabric AFTER_DAMAGE, direct entity = the player). Math said 25 % (Strength II = +50 % damage = the same health
     swing as 50 % lifesteal, halved for wasted healing); the user found 25 % too good (someone critting you with
@@ -297,6 +315,35 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     takes 20/6 saturation, so 6 hits empty a full saturation bar; at 0 saturation a hit takes 1 food point instead.
     Saturation = fast natural healing; food <= 6 = no sprinting. Not simulated (user: hard to test; fine with the
     strong summons).
+  - Storm gem (blue, `recolor_gem.py storm 225 0.8 1.0`; user, 2026-12-30): primary = lightning strike: the
+    player/mob aimed at within 8 blocks (`findTarget(player, 8)`; a miss does nothing) is hit by a visual-only
+    vanilla lightning bolt (look + thunder, no fire, no vanilla damage) and takes 40 NORMAL damage
+    (`blizz_smp:storm_lightning`: only bypasses_cooldown + bypasses_shield; armor and Protection count. User: one-shot a
+    naked player, ~4.5 hearts on the kit: 40 -> ~8.6 on diamond + Prot IV; was 6 true). message_id lightningBolt.
+    Secondary = tornado: everyone else within 5 blocks (3 up/down) is thrown ~10 blocks up (y velocity 1.4) and
+    ~6 blocks away from you (0.55/tick outward; user: straight up was irritating, they landed next to you), and when
+    they land (onGround, not in water, within 10 s) they take 3 hearts of true damage (`blizz_smp:tornado`:
+    bypasses_armor + bypasses_enchantments + bypasses_cooldown + bypasses_shield, message_id fall = "hit the ground
+    too hard while trying to escape <you>"; mace smash sound) on top of vanilla fall damage. Not creative/flying
+    players or full knockback resistance (gravity secondary). A blue swirl + end-rod column for 1.5 s
+    (`StormGem.tickStorm`; an exception to "particles only on primaries"). Passive Speed II (user: "good or fine";
+    movement isn't in the balance models; the speed gem had Speed I once).
+  - Explosion gem (red-orange, `recolor_gem.py explosion 15 0.9 0.75`; user, 2026-12-30): primary = sticky bomb:
+    thrown like a snowball (no entity: `ExplosionGem.tickBomb` moves a TNT item display, 1.5 blocks/tick, gravity
+    0.03, drag 0.99, like the void daggers), sticks to the first player/mob (follows it) or block, ticks (note-block
+    beeps) and blows up 2 s later (user: stick, then wait); 80 ticks of flight without a hit = ticks where it is.
+    Damage `blizz_smp:gem_explosion` (is_explosion + bypasses_cooldown; armor, Protection and Blast Protection count;
+    message "blown up by"): 38 at the middle (full within 1.5 blocks, 40 % at 3.5): ~4 hearts on diamond + Prot IV,
+    a naked player dies. Push away. No blocks broken. 3 bombs, one back every 15 s ("bomb (n/3)" timer, like the dash
+    charges; formula: ~8 landed x ~70 % sticking = ~6 per 15 s, kept under the formula because all 3 at once is a
+    burst of ~12 hearts). Secondary = big explosion around you: 57 at the middle (full within 2 blocks, 50 % at 5):
+    ~8 hearts on the kit (user: 7-9 hearts after armor, not true damage), 30 s cooldown by hand (hits everyone around).
+    Your own explosions hurt you too, but only 20 % (user: "80 % resistance to his own abilities"); self-kills don't
+    change lives. Allies are skipped. Passive = adrenaline junkie: your armor -10 % (transient ARMOR
+    ADD_MULTIPLIED_TOTAL, shown with a Strength icon via `keepStat`) and your melee hits x1.5 (`mixin/PlayerMixin`'s
+    hurtOrSimulate wrap, after the mace bonus). exchange_duel.py (`armor_loss`, `damage_mult`): -10 % / +50 % =
+    +0.71 | +1.15 per exchange (speed +0.78 | +1.29); losing armor costs a lot (-20 % needs +80 %); fights to the
+    death vs no passive: 72 % (speed 83 %): a glass cannon.
 - Aimed primaries use `GravityGem.findTarget`: the entity the player really hit in the last 2 ticks (Fabric
   AttackEntityCallback, hooked at Player.attack HEAD; the attack packet comes just before the punch packet) if it is in
   range (+1 for lag), else a server raycast with every hitbox 0.5 bigger on each side (`AIM_MARGIN`: a player is 1.6
@@ -317,7 +364,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   Each gem has a particle colour (`Gem` constructor):
   strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls where you blink from, yellow swirls + electric sparks on the target you hit; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
-  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown + poison-green swirls on the dart's target; ice: light blue swirls + packed ice bits on the prison; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
+  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown + poison-green swirls on the dart's target; ice: light blue swirls + packed ice bits on the prison; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); storm: blue swirls + electric sparks on the struck target, blue swirl + end-rod column for the tornado; explosion: red-orange swirls + end-rod sparks (+ vanilla explosion particles for normal packs) at each blast, swirls on a ticking bomb; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
   Every gem: a puff of its colour when the cooldown is over ("ready", `Gem.tickReady`).
 - Cooldown text: while the primary/secondary (or a gem's extra timer from `extraTimers`, e.g. buff's double jump) is on
@@ -332,10 +379,10 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   - DEPLOY: the test server still runs the 2026-12-27 08:39 build; everything after it (ice frost, vitality, undead,
     all balance changes, speed/turtle/heart/archer/void/gravity/fire reworks, gems held like a bow) waits until the user
     is on the Mac's Wi-Fi. Needs the new jar AND server.properties `resource-pack-sha1` = resourcepack/*.sha1
-    (e04463b5..., already in README.md).
+    (22c7208b..., already in README.md).
   - Nothing tested in a real fight yet (the user tested everything alone: it works).
-  - Ideas not built: gravity smash only from 3+ blocks (if small drops waste it), a `/gem trust` list for friends
-    (traps / area effects; now only vanilla teams protect from bear traps).
+  - Ideas not built: gravity smash only from 3+ blocks (if small drops waste it).
+  - `/ally` teams are built but not tested with two players yet.
   - The user's local test pack `~/.minecraft/resourcepacks/gem_hold_test` (live-editing the hold) can be deleted.
 
 ### Passive balance (2026-12-27)
@@ -363,6 +410,7 @@ Results (lead per exchange 3-5 | 6-8 hits; speed +0.76 | +1.29):
   passive is weak in a fight but good outside it (trading, items not used up).
 - Buff, shadow: fine (user). Gravity: mace smash every 30 s, fire: evaporate, both situational (user's picks).
 - Archer hunter's mark: +35 % for 20 s every 30 s ~ speed (see the archer notes).
+- Explosion adrenaline: armor -10 %, damage x1.5: +0.71 | +1.15 (see the explosion notes).
 
 ### Cooldowns
 Formula (2026-12-27, agreed with the user): the WHOLE cycle (effect + cooldown) = the ability's TYPICAL value in
@@ -385,7 +433,7 @@ damage + 0.5 s per block (before that 1.5 s / 0.75 s); it ignored armor, so norm
 | Strength secondary | super hit (ignores Protection) ~8 instead of ~1 = +7 | - (starts on the hit) | 7 s |
 | Speed | shadow step ~5 blocks (2.5) + sword hit 3 | - | 6 s |
 | Speed secondary | afterimage 5 s: half the hits miss (hand) | 5 s | 30 s |
-| Buff | dash ~12 blocks (6) + dash hit ~5 | - | 11 s |
+| Buff | dash chain: 3 charges, +1 every 4 s (user: must match a Lunge spear; hits 20/14/8 before armor) | - | charges |
 | Buff secondary | cobweb wall (hand) | 10 s | 20 s |
 | Gravity | no jumping + Slowness IV: ~104 blocks lost = 52 | 15 s | 37 s |
 | Gravity secondary | no knockback (hand) | 10 s | 20 s |
@@ -409,13 +457,17 @@ damage + 0.5 s per block (before that 1.5 s / 0.75 s); it ignored armor, so norm
 | Vitality secondary | blast zone 8 x 2 true = 16 | 8 s | 8 s |
 | Undead | 2 skeletons: ~5 arrow hits = ~5 (minimum 3 s after) | 10 s | 3 s |
 | Undead secondary | 4 zombies: ~12 hits x ~4.3 = 51 | 15 s | 36 s |
+| Storm | lightning 40 normal -> ~8.6 on the kit = 9 | - | 9 s |
+| Storm secondary | tornado: ~16 blocks moved per target (8) + 6 true on landing = ~14 per target, several targets (hand) | - | 20 s |
+| Explosion | sticky bomb: ~8 landed x ~70 % = ~6 (burst limit: 3 bombs) | charges: 3, one back every 15 s | - |
+| Explosion secondary | big explosion ~16 landed per target, everyone around (hand) | - | 30 s |
 | Village | Regeneration III: ~8 healing | 5 s | 3 s |
 | Village secondary | golem: ~10 hits x ~5 = 50 | 15 s | 35 s |
 
 ### Textures
 `gem.png` is the source: 3 frames of 16x16, left to right alive, cracked, dead (orange).
 Each gem type is a recolor: `python3 tools/recolor_gem.py <name> <hue degrees> [saturation] [brightness]` writes
-(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`, dark red: `vampire 350 1.0 0.6`, teal: `turtle 165 0.8 0.9`, pink: `heart 325 0.75 1.1`, brown: `archer 25 0.6 0.6`, light blue: `ice 195 0.45 1.3`, pale gold: `vitality 45 0.55 1.35`, dark green: `undead 100 0.5 0.55`; saturation 0 = gray scale)
+(white: `buff 0 0 1.45`, gray: `gravity 0 0 0.85`, purple: `void 280`, black: `shadow 0 0 0.4`, green: `village 120`, dark red: `vampire 350 1.0 0.6`, teal: `turtle 165 0.8 0.9`, pink: `heart 325 0.75 1.1`, brown: `archer 25 0.6 0.6`, light blue: `ice 195 0.45 1.3`, pale gold: `vitality 45 0.55 1.35`, dark green: `undead 100 0.5 0.55`, blue: `storm 225 0.8 1.0`, red-orange: `explosion 15 0.9 0.75`; saturation 0 = gray scale)
 `<name>_gem_alive/cracked/dead.png`. Then add `models/item/<name>_gem_*.json` (copy strength's: parent
 `blizz_smp:item/gem_held` = item/generated, third person held like a bow (like vanilla bow.json, tuned in-game by the user: rotation [-85, 260, -40], translation [0, -2.5, 0.5], scale 0.5; the left hand mirrors it the way bow.json does), so it looks held instead of
 hovering over the hand; first person stays vanilla, user 2026-12-28), add the gem to
@@ -440,7 +492,7 @@ hovering over the hand; first person stays vanilla, user 2026-12-28), add the ge
 - `src/main/java/com/emrys/blizz_smp/gem/`:
   - `CustomItems`: vanilla-item helpers (id in custom_data, name, model, lore); `CustomItemEvents`: right-click
   - `Gem`: base class (primary on left-click, secondary on shift + right-click, passive in off hand, lives display)
-  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `VoidGem`, `ShadowGem`, `VillageGem`, `VampireGem`, `TurtleGem`, `HeartGem`, `ArcherGem`, `IceGem`, `VitalityGem`, `UndeadGem`: the gems
+  - `StrengthGem`, `SpeedGem`, `BuffGem`, `GravityGem`, `FireGem`, `VoidGem`, `ShadowGem`, `VillageGem`, `VampireGem`, `TurtleGem`, `HeartGem`, `ArcherGem`, `IceGem`, `VitalityGem`, `UndeadGem`, `StormGem`, `ExplosionGem`: the gems
   - `Minions`: summoned helper mobs (undead gem)
   - `Displays`: show-only floating items
   - `Gems`: the list of all gem types, lookups by item stack / player
@@ -454,6 +506,7 @@ hovering over the hand; first person stays vanilla, user 2026-12-28), add the ge
   - `Heart`: +1 life; `Lives`: PvP deaths take a life, the killer gets one
   - `SuperAttack`: strength gem's charged hit (secondary) (in memory only), doubled in `mixin/PlayerMixin`
   - `GemStrike`: ability hits that ignore Protection (`mixin/LivingEntityMixin` on getDamageAfterMagicAbsorb)
+  - `Allies`: gem teams, `/ally` (gems don't work on teammates)
   - `GemCommand`: `/gem get` (everyone), `/gem give`, `/gem remove`, `/gem item`, `/gem lives` (op)
 - `mixin/SlotMixin`: gems can't be put into chests or other non-player containers; none of our items into crafting grids
 - `mixin/ShulkerBoxSlotMixin`, `mixin/BundleContentsMixin`: no gems in shulker boxes / bundles

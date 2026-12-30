@@ -89,6 +89,9 @@ public class ArcherGem extends Gem {
 	public static void init() {
 		// hunter's mark: marking and the +35 % on the marked target (melee hits and your arrows)
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+			if (Allies.allyHit(source, entity)) {
+				return; // gems don't work on allies
+			}
 			if (blocked || source.is(HUNTER_MARK) || !(source.getEntity() instanceof ServerPlayer player) || entity == player
 				|| !(source.getDirectEntity() == player || source.getDirectEntity() instanceof AbstractArrow)) {
 				return;
@@ -247,9 +250,14 @@ public class ArcherGem extends Gem {
 		}
 		Long trap = NEXT_CHARGE.get(player.getUUID());
 		if (trap != null) {
-			timers.put("trap (" + CHARGES.getOrDefault(player.getUUID(), TRAP_MAX) + "/" + TRAP_MAX + ")", trap);
+			timers.put("trap", trap);
 		}
 		return timers;
+	}
+
+	@Override
+	protected String timerLabel(ServerPlayer player, String key) {
+		return key.equals("trap") ? "trap (" + CHARGES.getOrDefault(player.getUUID(), TRAP_MAX) + "/" + TRAP_MAX + ")" : key;
 	}
 
 	/** Every server tick: traps (owner's view, springing, expiry), trapped players held, charges back, marks ending. */
@@ -266,7 +274,7 @@ public class ArcherGem extends Gem {
 					pos.x, pos.y + 0.15, pos.z, 4, 0.25, 0.02, 0.25, 0.0);
 			}
 			for (ServerPlayer victim : trap.level().players()) {
-				if (victim != owner && victim.isAlive() && !victim.isSpectator() && !victim.isCreative() && !victim.isAlliedTo(owner)
+				if (victim != owner && victim.isAlive() && !victim.isSpectator() && !victim.isCreative() && !victim.isAlliedTo(owner) && !Allies.areAllies(owner, victim)
 					&& !STUNS.containsKey(victim.getUUID()) && Math.abs(victim.getX() - pos.x) < 0.7
 					&& Math.abs(victim.getZ() - pos.z) < 0.7 && Math.abs(victim.getY() - pos.y) < 0.6) {
 					spring(trap, victim, now);
@@ -298,9 +306,7 @@ public class ArcherGem extends Gem {
 				entry.setValue(entry.getValue() + 1);
 				if (entry.getValue() < TRAP_MAX) {
 					NEXT_CHARGE.put(entry.getKey(), now + TRAP_CHARGE_TICKS);
-				} else {
-					NEXT_CHARGE.remove(entry.getKey());
-				}
+				} // full: NEXT_CHARGE stays (in the past) so the action bar says "trap (n/n) ready!"
 			}
 			return false;
 		});

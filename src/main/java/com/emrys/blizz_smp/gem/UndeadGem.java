@@ -114,6 +114,9 @@ public class UndeadGem extends Gem {
 	public static void init() {
 		// passive: melee hits (direct entity = the player, not blocked) drain the target's hunger
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+			if (Allies.allyHit(source, entity)) {
+				return; // gems don't work on allies
+			}
 			if (blocked || !(source.getEntity() instanceof ServerPlayer player) || source.getDirectEntity() != player
 				|| !(entity instanceof ServerPlayer target) || target == player || !Gems.UNDEAD_GEM.passiveActive(player)) {
 				return;

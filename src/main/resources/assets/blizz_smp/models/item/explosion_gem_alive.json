@@ -1,0 +1,6 @@
+{
+  "parent": "blizz_smp:item/gem_held",
+  "textures": {
+    "layer0": "blizz_smp:item/explosion_gem_alive"
+  }
+}

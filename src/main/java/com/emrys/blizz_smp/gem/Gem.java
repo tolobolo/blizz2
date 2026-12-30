@@ -146,7 +146,7 @@ public abstract class Gem {
 	}
 
 	/** Cooldown group: only this gem type shows the cooldown, not other echo shards. */
-	private Identifier cooldownGroup() {
+	protected Identifier cooldownGroup() {
 		return BlizzSmp.id(id);
 	}
 
@@ -266,10 +266,10 @@ public abstract class Gem {
 		java.util.Set<String> waiting = extraWaiting.computeIfAbsent(uuid, k -> new java.util.HashSet<>());
 		for (java.util.Map.Entry<String, Long> timer : (mine ? extraTimers(player) : java.util.Map.<String, Long>of()).entrySet()) {
 			if (now < timer.getValue()) {
-				running.put(timer.getKey(), timer.getValue());
+				running.put(timerLabel(player, timer.getKey()), timer.getValue());
 				waiting.add(timer.getKey());
 			} else if (waiting.remove(timer.getKey())) {
-				nowReady.add(timer.getKey()); // passive timers: text only, no puff (passives stay invisible)
+				nowReady.add(timerLabel(player, timer.getKey())); // passive timers: text only, no puff (passives stay invisible)
 			}
 		}
 		if (puff && mine) {
@@ -296,6 +296,14 @@ public abstract class Gem {
 	 */
 	protected Map<String, Long> extraTimers(ServerPlayer player) {
 		return Map.of();
+	}
+
+	/**
+	 * Shown text for an extraTimers key (the key must stay the same while the timer runs, or "ready!" never shows;
+	 * e.g. charges: key "dash", label "dash (2/3)").
+	 */
+	protected String timerLabel(ServerPlayer player, String key) {
+		return key;
 	}
 
 	/**

@@ -48,6 +48,12 @@ public class VillageGem extends Gem {
 
 	private static final Map<UUID, Guard> GUARDS = new HashMap<>();
 
+	/** The owner of a summoned golem, or null. */
+	public static @org.jspecify.annotations.Nullable UUID ownerOf(net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity entity) {
+		Guard guard = entity == null ? null : GUARDS.get(entity.getUUID());
+		return guard == null ? null : guard.owner();
+	}
+
 	private static final float KEEP_CHANCE = 0.2F;
 	private static final int REGEN_SECONDS = 5;
 	/** Players whose inventory must be re-sent (server tick): the client already took the item away itself. */
@@ -172,10 +178,13 @@ public class VillageGem extends Gem {
 				Gems.VILLAGE_GEM.colorParticles(level, golem.position().add(0, 1.4, 0), 3, 0.6, 1.0);
 			}
 			LivingEntity target = pickTarget(owner, golem);
+			if (target != null && Allies.areAllies(owner, target)) {
+				target = null; // never the owner's allies
+			}
 			if (target != null) {
 				golem.setTarget(target);
 			} else {
-				if (golem.getTarget() == owner) {
+				if (golem.getTarget() == owner || Allies.areAllies(owner, golem.getTarget())) {
 					golem.setTarget(null);
 				}
 				if (golem.getTarget() == null && golem.distanceToSqr(owner) > 36) {

@@ -27,9 +27,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * White gem.
- * Primary: dash forward where you look. Anyone you pass through during the dash is hit like by a netherite spear
- *   at that speed: 1 + speed (blocks/s, relative to the target) x 1.2, at least 4.6 blocks/s, capped at
- *   HIT_CAP (the real formula would give up to 49 at full dash speed). Each target once per dash.
+ * Primary: dash chain (user, 2026-12-29: a Lunge spear lunges every jab, the old one dash per 11 s lost to it).
+ *   3 charges, one back every 4 s. Dashes within 3 s of the last one are the next step of a chain:
+ *   1st ~5 blocks, full hit; 2nd ~7 blocks, 70 % hit; 3rd ~14 blocks, 40 % hit (was 3-4-12: the user found the first two weak)
+ *   ("one for damage, one for damage, one to run away"). Anyone you pass through is hit like by a netherite spear:
+ *   1 + speed (blocks/s, relative to the target, counted as if at full dash speed) x 1.2, at least 4.6 blocks/s,
+ *   capped at HIT_CAP, times the step's factor. Each target once per dash.
  * Secondary (shift + right-click): a 3 wide, 3 high cobweb wall 2 blocks in front (nearest compass direction),
  *   only in air blocks; removed after 10 s (only blocks that are still cobwebs; all of them when the server stops).
  * Passive (off hand): Weaving, and a double jump: press jump again in the air for a second jump, once every 5 s.
@@ -38,16 +41,27 @@ import net.minecraft.world.phys.Vec3;
  *   The 5 s countdown runs wherever the gem is; the jump itself only works with the gem in the off hand.
  */
 public class BuffGem extends Gem {
-	/** Dash speed in blocks per tick. */
+	/** Dash speed in blocks per tick (2.0 = ~12 blocks) and hit factor for each step of a chain. */
 	private static final double DASH_SPEED = 2.0;
+	private static final double[] STEP_SPEED = {0.83, 1.17, 2.33};
+	private static final float[] STEP_HIT = {1.0F, 0.7F, 0.4F};
+	private static final int DASH_MAX = 3;
+	private static final int DASH_CHARGE_TICKS = 4 * 20;
+	private static final int CHAIN_TICKS = 3 * 20;
+	/** Player -> dashes left (missing = full); next charge back; last dash (tick) and its step in the chain. */
+	private static final Map<UUID, Integer> CHARGES = new HashMap<>();
+	private static final Map<UUID, Long> NEXT_CHARGE = new HashMap<>();
+	private static final Map<UUID, long[]> LAST_DASH = new HashMap<>();
+	/** Player -> step of the current dash (index into STEP_SPEED / STEP_HIT). */
+	private static final Map<UUID, Integer> DASH_STEP = new HashMap<>();
 
 	public BuffGem() {
-		super("buff_gem", "Buff Gem", ChatFormatting.WHITE, 0xF0F0F0, 0, 11); // ~12 blocks (6) + a dash hit ~15 ignoring Protection (5) (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
+		super("buff_gem", "Buff Gem", ChatFormatting.WHITE, 0xF0F0F0, 0, 4); // no real cooldown: 3 charges, one back every 4 s (the 4 is for the tooltip)
 	}
 
 	@Override
 	protected String primaryDescription() {
-		return "Dash forward where you look; hits whoever you pass (up to 10 hearts)";
+		return "Dash chain, 3 charges (+1 every 4s): short strong hit, short hit, long escape dash";
 	}
 
 	private static final int WALL_SECONDS = 10;
@@ -134,15 +148,53 @@ public class BuffGem extends Gem {
 
 	@Override
 	protected boolean primary(ServerPlayer player) {
+		UUID uuid = player.getUUID();
+		long now = player.level().getServer().getTickCount();
+		int charges = CHARGES.getOrDefault(uuid, DASH_MAX);
+		if (charges <= 0) {
+			return false;
+		}
+		long[] last = LAST_DASH.get(uuid);
+		int step = last != null && now - last[0] <= CHAIN_TICKS && last[1] < STEP_SPEED.length - 1 ? (int) last[1] + 1 : 0;
+		LAST_DASH.put(uuid, new long[] {now, step});
+		DASH_STEP.put(uuid, step);
+		if (charges == DASH_MAX) {
+			NEXT_CHARGE.put(uuid, now + DASH_CHARGE_TICKS);
+		}
+		CHARGES.put(uuid, charges - 1);
+		if (charges - 1 == 0) { // empty: show the wait on the item until the next dash comes back
+			player.getCooldowns().addCooldown(cooldownGroup(), (int) Math.max(1, NEXT_CHARGE.get(uuid) - now));
+		}
+		double speed = STEP_SPEED[step];
 		Vec3 look = player.getLookAngle();
-		player.setDeltaMovement(look.x * DASH_SPEED, Math.max(look.y * DASH_SPEED, 0.3), look.z * DASH_SPEED);
+		player.setDeltaMovement(look.x * speed, Math.max(look.y * speed, 0.3 * speed / DASH_SPEED + 0.1), look.z * speed);
 		player.syncVelocity = true; // send the new speed to the client
 		player.resetFallDistance();
 		DASHING.put(player.getUUID(), (long) player.level().getServer().getTickCount() + 15);
 		HIT.put(player.getUUID(), new HashSet<>());
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-			SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 1.0F, 1.0F);
-		return true;
+			SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 1.0F, 1.4F - step * 0.2F);
+		return false; // no cooldown: charges
+	}
+
+	/** Every server tick (from GemKeeper): dash charges come back. Relog = full again. */
+	public static void tickDashes(net.minecraft.server.MinecraftServer server) {
+		long now = server.getTickCount();
+		CHARGES.entrySet().removeIf(entry -> {
+			if (server.getPlayerList().getPlayer(entry.getKey()) == null) {
+				NEXT_CHARGE.remove(entry.getKey());
+				LAST_DASH.remove(entry.getKey());
+				return true;
+			}
+			Long next = NEXT_CHARGE.get(entry.getKey());
+			if (entry.getValue() < DASH_MAX && next != null && now >= next) {
+				entry.setValue(entry.getValue() + 1);
+				if (entry.getValue() < DASH_MAX) {
+					NEXT_CHARGE.put(entry.getKey(), now + DASH_CHARGE_TICKS);
+				} // full: NEXT_CHARGE stays (in the past) so the action bar says "dash (n/n) ready!"
+			}
+			return false;
+		});
 	}
 
 	/** Player -> server tick when the dash (trail and hits) stops. */
@@ -163,6 +215,7 @@ public class BuffGem extends Gem {
 		if (now >= until) {
 			DASHING.remove(player.getUUID());
 			HIT.remove(player.getUUID());
+			DASH_STEP.remove(player.getUUID());
 			return;
 		}
 		hitPassed(player);
@@ -175,15 +228,18 @@ public class BuffGem extends Gem {
 		Set<UUID> hit = HIT.computeIfAbsent(player.getUUID(), k -> new HashSet<>());
 		Vec3 moved = player.getKnownSpeed(); // blocks per tick, as reported by the player's client
 		Vec3 look = player.getLookAngle();
+		int step = DASH_STEP.getOrDefault(player.getUUID(), STEP_SPEED.length - 1);
+		double scale = DASH_SPEED / STEP_SPEED[step]; // a short dash hits as hard as a full-speed one (then x STEP_HIT)
 		AABB swept = player.getBoundingBox().expandTowards(moved.scale(-1)).inflate(0.3);
 		for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class, swept,
-			e -> e != player && e.isAlive() && !e.isSpectator() && !hit.contains(e.getUUID()))) {
-			double relativeSpeed = Math.max(0.0, look.dot(moved.scale(20)) - look.dot(target.getKnownSpeed().scale(20)));
-			if (relativeSpeed < MIN_SPEED) {
+			e -> e != player && e.isAlive() && !e.isSpectator() && !hit.contains(e.getUUID()) && !Allies.areAllies(player, e))) {
+			double realSpeed = Math.max(0.0, look.dot(moved.scale(20)) - look.dot(target.getKnownSpeed().scale(20)));
+			double relativeSpeed = realSpeed * scale;
+			if (realSpeed < MIN_SPEED / 2) {
 				continue;
 			}
 			hit.add(target.getUUID());
-			float damage = Math.min(HIT_CAP, 1 + (float) Math.floor(relativeSpeed * SPEAR_MULTIPLIER));
+			float damage = Math.min(HIT_CAP, 1 + (float) Math.floor(relativeSpeed * SPEAR_MULTIPLIER)) * STEP_HIT[step];
 			DamageSource source = player.damageSources().source(DamageTypes.SPEAR, player);
 			if (GemStrike.run(() -> target.hurtServer(player.level(), source, damage))) { // ignores Protection
 				target.knockback(0.5, -look.x, -look.z, source, damage);
@@ -232,8 +288,21 @@ public class BuffGem extends Gem {
 	/** Double jump countdown in the cooldown line above the hotbar. */
 	@Override
 	protected Map<String, Long> extraTimers(ServerPlayer player) {
+		Map<String, Long> timers = new HashMap<>();
 		Long next = NEXT_DOUBLE_JUMP.get(player.getUUID());
-		return next == null ? Map.of() : Map.of("double jump", next);
+		if (next != null) {
+			timers.put("double jump", next);
+		}
+		Long dash = NEXT_CHARGE.get(player.getUUID());
+		if (dash != null) {
+			timers.put("dash", dash);
+		}
+		return timers;
+	}
+
+	@Override
+	protected String timerLabel(ServerPlayer player, String key) {
+		return key.equals("dash") ? "dash (" + CHARGES.getOrDefault(player.getUUID(), DASH_MAX) + "/" + DASH_MAX + ")" : key;
 	}
 
 	/** Player -> jump key was let go while in the air, so the next press is a double jump. */

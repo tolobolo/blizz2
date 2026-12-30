@@ -238,7 +238,7 @@ public class VoidGem extends Gem {
 		LivingEntity hit = null;
 		double best = Double.MAX_VALUE;
 		for (Entity entity : level.getEntities(owner, new AABB(from, to).inflate(1.0),
-			e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator() && e.isPickable())) {
+			e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator() && e.isPickable() && !Allies.areAllies(owner, e))) {
 			var point = entity.getBoundingBox().inflate(0.3).clip(from, to);
 			if (point.isPresent() && from.distanceToSqr(point.get()) < best) {
 				best = from.distanceToSqr(point.get());
@@ -297,6 +297,9 @@ public class VoidGem extends Gem {
 
 	public static void init() {
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+			if (Allies.allyHit(source, entity)) {
+				return; // gems don't work on allies
+			}
 			if (blocked || !(source.getEntity() instanceof ServerPlayer player) || source.getDirectEntity() != player
 				|| entity == player || !entity.isAlive() || !Gems.VOID_GEM.passiveActive(player)) {
 				return;
