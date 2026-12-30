@@ -28,6 +28,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -39,7 +42,8 @@ import org.jspecify.annotations.Nullable;
  *   later: 38 explosion damage at the middle (armor + Protection count: ~4 hearts on diamond + Protection IV, a naked
  *   player dies), less further out (40 % at 3.5 blocks). 3 bombs, one back every 15 s. Ticks 2 s after sticking.
  * Secondary: big explosion around you: 57 damage at the middle (~8 hearts on the kit), 50 % at 5 blocks.
- * Your own explosions hurt you too, but only 20 % (user: 80 % resistance to your own abilities). No blocks broken.
+ * Your own explosions hurt you too, but only 20 % (user: 80 % resistance to your own abilities). Bombs break blocks
+ *   like a power-2 explosion (TNT 4, creeper 3); the big explosion breaks none.
  * Passive (off hand): adrenaline junkie: your armor -10 %, your melee hits +50 % (mixin/PlayerMixin).
  *   tools/balance/exchange_duel.py: +0.71 / +1.15 per exchange (speed +0.78 / +1.29).
  */
@@ -58,6 +62,21 @@ public class ExplosionGem extends Gem {
 	private static final double BOMB_SPEED = 1.5, BOMB_GRAVITY = 0.03, BOMB_DRAG = 0.99; // like a snowball
 	private static final int BOMB_MAX = 3;
 	private static final int BOMB_CHARGE_TICKS = 15 * 20;
+
+	/** Block breaking power of a bomb (user, 2026-12-30: break blocks, but less than normal explosions; TNT = 4, creeper = 3). */
+	private static final float BOMB_BLOCK_POWER = 2.0F;
+	/** Vanilla explosion only for the blocks: it hurts and pushes nobody (our own damage does that). */
+	private static final ExplosionDamageCalculator BLOCKS_ONLY = new ExplosionDamageCalculator() {
+		@Override
+		public boolean shouldDamageEntity(Explosion explosion, Entity entity) {
+			return false;
+		}
+
+		@Override
+		public float getKnockbackMultiplier(Entity entity) {
+			return 0.0F;
+		}
+	};
 
 	private static final float BLAST_DAMAGE = 57.0F;
 	private static final double BLAST_FULL = 2.0, BLAST_RADIUS = 5.0;
@@ -211,6 +230,8 @@ public class ExplosionGem extends Gem {
 			}
 			if (++bomb.fuse >= BOMB_FUSE) {
 				explode(level, owner, bomb.pos, BOMB_DAMAGE, BOMB_FULL, BOMB_RADIUS, BOMB_EDGE, false);
+				// blocks: a small vanilla TNT-style explosion (drops, tntExplodes game rule), damage and push are ours
+				level.explode(null, null, BLOCKS_ONLY, bomb.pos.x, bomb.pos.y, bomb.pos.z, BOMB_BLOCK_POWER, false, Level.ExplosionInteraction.TNT);
 				bomb.look.discard();
 				return false;
 			}

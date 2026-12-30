@@ -334,7 +334,9 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     beeps) and blows up 2 s later (user: stick, then wait); 80 ticks of flight without a hit = ticks where it is.
     Damage `blizz_smp:gem_explosion` (is_explosion + bypasses_cooldown; armor, Protection and Blast Protection count;
     message "blown up by"): 38 at the middle (full within 1.5 blocks, 40 % at 3.5): ~4 hearts on diamond + Prot IV,
-    a naked player dies. Push away. No blocks broken. 3 bombs, one back every 15 s ("bomb (n/3)" timer, like the dash
+    a naked player dies. Push away. Bombs break blocks like a power-2 explosion (user: less than normal; TNT 4,
+    creeper 3; a vanilla `level.explode` with an ExplosionDamageCalculator that hurts/pushes nobody, interaction TNT =
+    drops + tntExplodes game rule); the big explosion breaks none. 3 bombs, one back every 15 s ("bomb (n/3)" timer, like the dash
     charges; formula: ~8 landed x ~70 % sticking = ~6 per 15 s, kept under the formula because all 3 at once is a
     burst of ~12 hearts). Secondary = big explosion around you: 57 at the middle (full within 2 blocks, 50 % at 5):
     ~8 hearts on the kit (user: 7-9 hearts after armor, not true damage), 30 s cooldown by hand (hits everyone around).
@@ -376,10 +378,11 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   tagged leftovers (displays, golems, fire orb) when entities load.
 - Not decided yet: more gem types, crafting recipes.
 - Open / to do (2026-12-28):
-  - DEPLOY: the test server still runs the 2026-12-27 08:39 build; everything after it (ice frost, vitality, undead,
-    all balance changes, speed/turtle/heart/archer/void/gravity/fire reworks, gems held like a bow) waits until the user
-    is on the Mac's Wi-Fi. Needs the new jar AND server.properties `resource-pack-sha1` = resourcepack/*.sha1
-    (22c7208b..., already in README.md).
+  - Test server: `ssh -p 2222 emrys@vapenstad.duckdns.org` (from anywhere). Deployed 2026-12-30 14:07 (commit b52de85).
+    Its server.properties now uses the GitHub pack (`.../tolobolo/blizz2/gems/resourcepack/...`, branch gems); the
+    old LAN pack server (port 8080) is not used any more (the user couldn't open that port). After a texture change:
+    build, commit, push, then put the new sha1 in server.properties `resource-pack-sha1`. require-resource-pack=true
+    (user, 2026-12-30): players must accept the pack to join.
   - Nothing tested in a real fight yet (the user tested everything alone: it works).
   - Ideas not built: gravity smash only from 3+ blocks (if small drops waste it).
   - `/ally` teams are built but not tested with two players yet.
