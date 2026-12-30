@@ -336,7 +336,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     message "blown up by"): 38 at the middle (full within 1.5 blocks, 40 % at 3.5): ~4 hearts on diamond + Prot IV,
     a naked player dies. Push away. Bombs break blocks like a power-2 explosion (user: less than normal; TNT 4,
     creeper 3; a vanilla `level.explode` with an ExplosionDamageCalculator that hurts/pushes nobody, interaction TNT =
-    drops + tntExplodes game rule); the big explosion breaks none. 3 bombs, one back every 15 s ("bomb (n/3)" timer, like the dash
+    drops + tntExplodes game rule); the big explosion breaks blocks like power 3 (a creeper; user: like the bombs). 3 bombs, one back every 15 s ("bomb (n/3)" timer, like the dash
     charges; formula: ~8 landed x ~70 % sticking = ~6 per 15 s, kept under the formula because all 3 at once is a
     burst of ~12 hearts). Secondary = big explosion around you: 57 at the middle (full within 2 blocks, 50 % at 5):
     ~8 hearts on the kit (user: 7-9 hearts after armor, not true damage), 30 s cooldown by hand (hits everyone around).

@@ -43,7 +43,7 @@ import org.jspecify.annotations.Nullable;
  *   player dies), less further out (40 % at 3.5 blocks). 3 bombs, one back every 15 s. Ticks 2 s after sticking.
  * Secondary: big explosion around you: 57 damage at the middle (~8 hearts on the kit), 50 % at 5 blocks.
  * Your own explosions hurt you too, but only 20 % (user: 80 % resistance to your own abilities). Bombs break blocks
- *   like a power-2 explosion (TNT 4, creeper 3); the big explosion breaks none.
+ *   like a power-2 explosion (TNT 4, creeper 3), the big explosion like a power-3 one (a creeper).
  * Passive (off hand): adrenaline junkie: your armor -10 %, your melee hits +50 % (mixin/PlayerMixin).
  *   tools/balance/exchange_duel.py: +0.71 / +1.15 per exchange (speed +0.78 / +1.29).
  */
@@ -65,6 +65,8 @@ public class ExplosionGem extends Gem {
 
 	/** Block breaking power of a bomb (user, 2026-12-30: break blocks, but less than normal explosions; TNT = 4, creeper = 3). */
 	private static final float BOMB_BLOCK_POWER = 2.0F;
+	/** The big explosion's block breaking power (user: break blocks like the bombs; a creeper's 3, still under TNT's 4). */
+	private static final float BLAST_BLOCK_POWER = 3.0F;
 	/** Vanilla explosion only for the blocks: it hurts and pushes nobody (our own damage does that). */
 	private static final ExplosionDamageCalculator BLOCKS_ONLY = new ExplosionDamageCalculator() {
 		@Override
@@ -159,7 +161,10 @@ public class ExplosionGem extends Gem {
 
 	@Override
 	protected boolean secondary(ServerPlayer player) {
-		explode(player.level(), player, player.position().add(0, 1.0, 0), BLAST_DAMAGE, BLAST_FULL, BLAST_RADIUS, BLAST_EDGE, true);
+		ServerLevel level = player.level();
+		Vec3 at = player.position().add(0, 1.0, 0);
+		explode(level, player, at, BLAST_DAMAGE, BLAST_FULL, BLAST_RADIUS, BLAST_EDGE, true);
+		level.explode(null, null, BLOCKS_ONLY, at.x, at.y, at.z, BLAST_BLOCK_POWER, false, Level.ExplosionInteraction.TNT);
 		return true;
 	}
 
