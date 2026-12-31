@@ -45,6 +45,8 @@ public class VitalityGem extends Gem {
 	private static final int EVIL_KILL_CAP = 5;
 	private static final int ZONE_SECONDS = 8;
 	private static final double ZONE_HALF = 2.5;
+	/** Per second; 8 s = 12 = 6 hearts at most (2026-12-31: max 6.5 hearts per use on the kit; was 2 = 8 hearts). */
+	private static final float ZONE_DAMAGE = 1.5F;
 	private static final int SHRED_MAX = 4;
 	private static final double SHRED_PER_STACK = 0.06;
 	private static final int SHRED_MELT_TICKS = 60;
@@ -59,7 +61,7 @@ public class VitalityGem extends Gem {
 	private static final Map<UUID, Shred> SHREDS = new HashMap<>();
 
 	public VitalityGem() {
-		super("vitality_gem", "Vitality Gem", ChatFormatting.GOLD, 0xF2D16B, 0, 6); // typically 5-6 true damage (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
+		super("vitality_gem", "Vitality Gem", ChatFormatting.GOLD, 0xF2D16B, 0, 8); // minimum cycle 8 (2026-12-31 band: every whole cycle 8-50 s); was 6: typically 5-6 true damage (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	private static DamageSource evil(ServerLevel level, ServerPlayer player) {
@@ -100,7 +102,7 @@ public class VitalityGem extends Gem {
 
 	@Override
 	protected String secondaryDescription() {
-		return "Blast zone 5x5 for 8s: everyone in it takes 1 heart a second";
+		return "Blast zone 5x5 for 8s: everyone in it takes 0.75 hearts a second";
 	}
 
 	@Override
@@ -110,7 +112,7 @@ public class VitalityGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 8; // 8 x 2 damage = 16 = 8 hearts on one target
+		return 8; // 8 x 1.5 damage = 12 = 6 hearts on one target (formula would say 4 after the 8 s effect: kept 8)
 	}
 
 	@Override
@@ -134,7 +136,7 @@ public class VitalityGem extends Gem {
 				for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class,
 					new AABB(c.x - ZONE_HALF, c.y - 1, c.z - ZONE_HALF, c.x + ZONE_HALF, c.y + 3, c.z + ZONE_HALF),
 					e -> e != zone.owner() && e.isAlive() && !e.isSpectator())) {
-					entity.hurtServer(level, evil(level, zone.owner()), 2.0F);
+					entity.hurtServer(level, evil(level, zone.owner()), ZONE_DAMAGE);
 				}
 			}
 			if (now % 5 == 0) {

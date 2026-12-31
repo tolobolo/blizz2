@@ -53,7 +53,7 @@ public class ExplosionGem extends Gem {
 	private static final Identifier ARMOR_ID = BlizzSmp.id("explosion_gem_adrenaline");
 	private static final AttributeModifier ARMOR = new AttributeModifier(ARMOR_ID, -0.10, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
-	private static final float BOMB_DAMAGE = 38.0F;
+	private static final float BOMB_DAMAGE = 26.0F; // ~4.3 on the kit, all 3 = ~13 (2026-12-31: max 6.5 hearts per use, bursts too; was 38)
 	private static final double BOMB_FULL = 1.5, BOMB_RADIUS = 3.5;
 	private static final float BOMB_EDGE = 0.4F;
 	private static final int BOMB_FUSE = 40; // 2 s after sticking (user: stick, then take some time)
@@ -80,7 +80,7 @@ public class ExplosionGem extends Gem {
 		}
 	};
 
-	private static final float BLAST_DAMAGE = 57.0F;
+	private static final float BLAST_DAMAGE = 50.0F; // ~12.6 on the kit (2026-12-31: max 6.5 hearts per use; was 57 = ~8 hearts)
 	private static final double BLAST_FULL = 2.0, BLAST_RADIUS = 5.0;
 	private static final float BLAST_EDGE = 0.5F;
 
@@ -113,7 +113,7 @@ public class ExplosionGem extends Gem {
 
 	@Override
 	protected String primaryDescription() {
-		return "Sticky bomb (throw): sticks, blows up after 2s, ~4 hearts on armor; 3 bombs, +1 every 15s";
+		return "Sticky bomb (throw): sticks, blows up after 2s, ~2 hearts on armor; 3 bombs, +1 every 15s";
 	}
 
 	@Override
@@ -146,7 +146,7 @@ public class ExplosionGem extends Gem {
 
 	@Override
 	protected String secondaryDescription() {
-		return "Big explosion around you: ~8 hearts on armor in the middle, less at 5 blocks (you take 20%)";
+		return "Big explosion around you: ~6 hearts on armor in the middle, less at 5 blocks (you take 20%)";
 	}
 
 	@Override

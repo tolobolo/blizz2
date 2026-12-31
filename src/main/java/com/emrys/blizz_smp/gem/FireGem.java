@@ -56,6 +56,13 @@ import net.minecraft.world.phys.Vec3;
 public class FireGem extends Gem {
 	/** Marks our fireballs (entity tags are saved with the entity). */
 	public static final String FIREBALL_TAG = "blizz_smp_fire_gem";
+	/** The fireball's explosion does at most 51 damage (~14 = 7 hearts on diamond + Prot IV; user, 2026-12-31: it may take you to 3 hearts, never kill from full). */
+	public static final net.minecraft.world.level.ExplosionDamageCalculator FIREBALL_DAMAGE = new net.minecraft.world.level.ExplosionDamageCalculator() {
+		@Override
+		public float getEntityDamageAmount(net.minecraft.world.level.Explosion explosion, net.minecraft.world.entity.Entity entity, float exposure) {
+			return Math.min(51.0F, super.getEntityDamageAmount(explosion, entity, exposure));
+		}
+	};
 	/** Marks the hovering fire charge; any found when entities load (after a restart) is a leftover and removed. */
 	public static final String ORB_TAG = "blizz_smp_fire_orb";
 	/** Fully charged TNT minecart: 4 + 1.5 * max speed 5. */
@@ -97,7 +104,7 @@ public class FireGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 81; // fireball up to 162 damage = 81 hearts
+		return 35; // + the 15 s charge = 50, the max cycle (2026-12-31 band: every whole cycle 8-50 s); was 81
 	}
 
 	@Override

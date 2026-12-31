@@ -137,7 +137,7 @@ public class TurtleGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 40; // blocks 5 hits of up to ~17 (netherite sword crit, Strength II) = 85 damage = 42 hearts: ~42 s by the rule
+		return 35; // 15 s wall + 35 = 50, the max cycle (2026-12-31 band: every whole cycle 8-50 s); was 40: blocks 5 hits of up to ~17 (netherite sword crit, Strength II) = 85 damage = 42 hearts: ~42 s by the rule
 	}
 
 	@Override

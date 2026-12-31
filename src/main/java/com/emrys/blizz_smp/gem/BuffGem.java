@@ -46,7 +46,7 @@ public class BuffGem extends Gem {
 	private static final double[] STEP_SPEED = {0.83, 1.17, 2.33};
 	private static final float[] STEP_HIT = {1.0F, 0.7F, 0.4F};
 	private static final int DASH_MAX = 3;
-	private static final int DASH_CHARGE_TICKS = 4 * 20;
+	private static final int DASH_CHARGE_TICKS = 8 * 20; // minimum cycle 8 (2026-12-31 band: every whole cycle 8-50 s); was 4
 	private static final int CHAIN_TICKS = 3 * 20;
 	/** Player -> dashes left (missing = full); next charge back; last dash (tick) and its step in the chain. */
 	private static final Map<UUID, Integer> CHARGES = new HashMap<>();
@@ -61,7 +61,7 @@ public class BuffGem extends Gem {
 
 	@Override
 	protected String primaryDescription() {
-		return "Dash chain, 3 charges (+1 every 4s): short strong hit, short hit, long escape dash";
+		return "Dash chain, 3 charges (+1 every 8s): short strong hit, short hit, long escape dash";
 	}
 
 	private static final int WALL_SECONDS = 10;
@@ -201,7 +201,7 @@ public class BuffGem extends Gem {
 	private static final Map<UUID, Long> DASHING = new HashMap<>();
 	/** Player -> entities already hit during the current dash. */
 	private static final Map<UUID, Set<UUID>> HIT = new HashMap<>();
-	private static final float HIT_CAP = 20.0F;
+	private static final float HIT_CAP = 17.0F; // chain 17/11.9/6.8 -> ~6.3 + 3.8 + 1.8 = ~12 on the kit (2026-12-31: max 6.5 hearts per use; was 20)
 	private static final double SPEAR_MULTIPLIER = 1.2; // netherite spear
 	private static final double MIN_SPEED = 4.6; // blocks per second, like the spear's damage condition
 

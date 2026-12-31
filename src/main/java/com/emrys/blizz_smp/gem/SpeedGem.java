@@ -35,7 +35,7 @@ import net.minecraft.world.damagesource.DamageSource;
  */
 public class SpeedGem extends Gem {
 	public SpeedGem() {
-		super("speed_gem", "Speed Gem", ChatFormatting.YELLOW, 0xF5D020, 0, 6); // ~5 blocks (2.5) + a sword hit ignoring Protection (3) (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
+		super("speed_gem", "Speed Gem", ChatFormatting.YELLOW, 0xF5D020, 0, 8); // minimum cycle 8 (2026-12-31 band: every whole cycle 8-50 s); was 6: ~5 blocks (2.5) + a sword hit ignoring Protection (3) (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	private static final double STRIKE_RANGE = 8.0;

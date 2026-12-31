@@ -12,13 +12,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Fire gem fireballs: big explosion like a fully charged TNT minecart (breaks blocks, no fire). */
 @Mixin(LargeFireball.class)
 public class LargeFireballMixin {
+
 	@Inject(method = "explode", at = @At("HEAD"), cancellable = true)
 	private void blizz_smp$fireGemExplosion(ServerLevel level, CallbackInfo ci) {
 		LargeFireball self = (LargeFireball) (Object) this;
 		if (!self.entityTags().contains(FireGem.FIREBALL_TAG)) {
 			return;
 		}
-		level.explode(self, self.damageSources().fireball(self, self.getOwner()), null,
+		level.explode(self, self.damageSources().fireball(self, self.getOwner()), FireGem.FIREBALL_DAMAGE,
 			self.getX(), self.getY(), self.getZ(), FireGem.EXPLOSION_POWER, false, Level.ExplosionInteraction.TNT);
 		ci.cancel();
 	}

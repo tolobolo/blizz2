@@ -64,7 +64,7 @@ public class GravityGem extends Gem {
 	private static final Map<UUID, Long> HEAVY_UNTIL = new HashMap<>();
 
 	public GravityGem() {
-		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 0x707070, 15, 37); // ~104 blocks lost in 15 s = 52 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
+		super("gravity_gem", "Gravity Gem", ChatFormatting.GRAY, 0x707070, 15, 35); // max cycle 50 (2026-12-31 band: every whole cycle 8-50 s); was 37: ~104 blocks lost in 15 s = 52 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	@Override

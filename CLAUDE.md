@@ -134,13 +134,13 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     only while an axe is in the main hand; netherite axe at 1.6/s = a sword with +2 damage = the strength passive,
     plus shield disabling every hit; no sweep). Was Speed I, then +7 % movement speed for a moment.
   - Buff gem (white): primary = dash chain (user, 2026-12-29; a Lunge III spear lunges every jab, ~5 times on a full
-    food bar, so one dash per 11 s lost to it): 3 charges, one back every 4 s ("dash (n/3)" timer; empty = item cooldown
+    food bar, so one dash per 11 s lost to it): 3 charges, one back every 8 s (2026-12-31 min cycle; was 4) ("dash (n/3)" timer; empty = item cooldown
     until the next one). A dash within 3 s of the last is the next step: 1st ~5 blocks (speed 0.83/tick) full hit,
     2nd ~7 blocks (1.17) 70 % hit, 3rd ~14 blocks (2.33) 40 % hit (was 3-4-12, first two too weak; user: "one for damage, one for damage,
     one to run away"; 6 blocks for the 2nd was hard to control). Fall distance reset. Every living entity passed
     through during a dash (0.75 s) is hit once like by a netherite spear: 1 + relative speed (blocks/s, from
     `getKnownSpeed`, counted as if at full dash speed so short dashes still hit hard) x 1.2, capped at 20, times the
-    step's factor (so 20 / 14 / 8); needs >= 2.3 blocks/s real speed; damage type `minecraft:spear`, ignores
+    step's factor (cap 17 since 2026-12-31: 17 / 11.9 / 6.8, ~12 on the kit for a full chain; was 20); needs >= 2.3 blocks/s real speed; damage type `minecraft:spear`, ignores
     Protection (`GemStrike`). Secondary = cobweb wall: 3 wide x 3 high, 2 blocks in front
     (nearest compass direction, from foot level up), only into air blocks; removed after 10 s if still cobwebs,
     all removed on server stop (`BuffGem.tickWebs` / `removeAllWebs`). Effect 10 s + 20 s cooldown (picked by hand).
@@ -171,7 +171,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     Secondary (shift + right-click) = the fireball: starts charging (15 s, in memory), again when charged fires it;
     secondary cooldown starts on firing. While charging/charged a fire charge hovers over
     the head and grows: an item display entity moved every tick (entities can't ride players server-side), tagged
-    `blizz_smp_fire_orb` and removed on load if left over. Explosion power 11.5 = fully charged TNT minecart
+    `blizz_smp_fire_orb` and removed on load if left over. Explosion power 11.5 = fully charged TNT minecart (damage capped at 51 = 7 hearts on the kit: `FireGem.FIREBALL_DAMAGE`, 2026-12-31)
     (4 + 1.5 * 5), breaks blocks like TNT, no fire (`mixin/LargeFireballMixin`; our fireballs carry the entity tag
     `blizz_smp_fire_gem`). Charge is lost if the gem changes or dies. Passive Fire Resistance + evaporate (user, 2026-12-28: water is how
     people get out of cobwebs): every second (`FireGem.evaporate`) the 3 nearest water blocks within 5 blocks
@@ -184,7 +184,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     (item displays, show only, via `Displays`); each left-click then throws one (`Gem.leftClickFirst`, runs before
     the primary and even while it's on cooldown) straight along the crosshair from
     just in front of the eyes (it used to start at its circle spot, 1.3 blocks aside, and missed: the user found it hard to hit); secondary cooldown starts after the 5th. Unthrown daggers stay until thrown (in memory; lost if the gem
-    changes/dies, logout, restart). 5 damage (2.5 hearts) each with damage type `blizz_smp:gem_arrow` (old name kept; tagged
+    changes/dies, logout, restart). 2.5 damage (1.25 hearts; 2026-12-31 cap: all 5 = 12.5; was 5) each with damage type `blizz_smp:gem_arrow` (old name kept; tagged
     bypasses_armor + bypasses_enchantments + bypasses_cooldown + bypasses_shield, so armor, Protection, hit-immunity
     and shields don't stop it; was 6 without bypasses_enchantments: Protection IV made it ~1 heart, too little; death
     message "was impaled by").
@@ -212,7 +212,8 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     empty armor/hand slots (`mixin/ClientboundSetEquipmentPacketMixin` blanks equipment packets for hidden players'
     entity ids; real equipment is re-sent when it ends), mobs notice you like a naked invisible player
     (`mixin/LivingEntityMixin`). Ends only on a critical hit or a mace smash attack (a sprinting smash is no crit) (`mixin/PlayerMixin`, attackVisualEffects) or after 30 s;
-    the secondary cooldown (40 s) starts then (`Gem.startSecondaryCooldown` counts only the cooldown). In memory only. No particles while hidden (on purpose). Passive Invisibility (armor shows).
+    the secondary cooldown (40 s) starts then (`Gem.startSecondaryCooldown` counts only the cooldown). In memory only. While hidden: dark swirls + witch sparks every 3 ticks (user, 2026-12-31; was no particles: you could
+    combo people like a voodoo doll). Passive Invisibility (armor shows).
   - Village gem (green): primary = Regeneration III for 5 s (heals ~8; cooldown 3 s by the formula, healing counted
     like damage; heart particles). Secondary (was the primary until 2026-12-23) = summon an iron golem for 15 s (tag `blizz_smp_golem`). It attacks whoever hit the
     player or whom the player hit (last 5 s), never the player, follows the player, then poofs. Vanilla attack damage 15
@@ -299,7 +300,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     (3 blocks) takes 5 damage + 1 per player kill it has (vanilla stat `Stats.PLAYER_KILLS`, counted up to 5; mobs 0),
     so 5-10, damage type `blizz_smp:defeat_evil` (bypasses_armor + bypasses_enchantments + bypasses_cooldown; user: "evil" = player kills,
     cap 5, at least 5 damage). Secondary = blast zone 5 x 5 (2.5 each side of where you stood, -1..+3 high) for 8 s:
-    everyone else inside takes 2 damage (defeat_evil) every second (`VitalityGem.tickVitality`); its edge shows
+    everyone else inside takes 1.5 damage (defeat_evil) every second (was 2: 16 over the cap) (`VitalityGem.tickVitality`); its edge shows
     gold swirls (exception to "particles only on primaries", like the ice storm's snow, so people see it).
     Passive = armor shred: every melee hit (AFTER_DAMAGE, direct entity = the player, not blocked) adds a stack on
     the target (max 4), each -6 % armor (transient ARMOR ADD_MULTIPLIED_TOTAL modifier on the target: their armor
@@ -333,13 +334,13 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     0.03, drag 0.99, like the void daggers), sticks to the first player/mob (follows it) or block, ticks (note-block
     beeps) and blows up 2 s later (user: stick, then wait); 80 ticks of flight without a hit = ticks where it is.
     Damage `blizz_smp:gem_explosion` (is_explosion + bypasses_cooldown; armor, Protection and Blast Protection count;
-    message "blown up by"): 38 at the middle (full within 1.5 blocks, 40 % at 3.5): ~4 hearts on diamond + Prot IV,
+    message "blown up by"): 26 at the middle (was 38; 2026-12-31 cap: all 3 bombs ~6.5 hearts) (full within 1.5 blocks, 40 % at 3.5): ~4 hearts on diamond + Prot IV,
     a naked player dies. Push away. Bombs break blocks like a power-2 explosion (user: less than normal; TNT 4,
     creeper 3; a vanilla `level.explode` with an ExplosionDamageCalculator that hurts/pushes nobody, interaction TNT =
     drops + tntExplodes game rule); the big explosion breaks blocks like power 3 (a creeper; user: like the bombs). 3 bombs, one back every 15 s ("bomb (n/3)" timer, like the dash
     charges; formula: ~8 landed x ~70 % sticking = ~6 per 15 s, kept under the formula because all 3 at once is a
-    burst of ~12 hearts). Secondary = big explosion around you: 57 at the middle (full within 2 blocks, 50 % at 5):
-    ~8 hearts on the kit (user: 7-9 hearts after armor, not true damage), 30 s cooldown by hand (hits everyone around).
+    burst). Secondary = big explosion around you: 50 at the middle (was 57) (full within 2 blocks, 50 % at 5):
+    ~6.3 hearts on the kit (user first wanted 7-9, then the 6.5-heart cap), 30 s cooldown by hand (hits everyone around).
     Your own explosions hurt you too, but only 20 % (user: "80 % resistance to his own abilities"); self-kills don't
     change lives. Allies are skipped. Passive = adrenaline junkie: your armor -10 % (transient ARMOR
     ADD_MULTIPLIED_TOTAL, shown with a Strength icon via `keepStat`) and your melee hits x1.5 (`mixin/PlayerMixin`'s
@@ -366,7 +367,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   Each gem has a particle colour (`Gem` constructor):
   strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls where you blink from, yellow swirls + electric sparks on the target you hit; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
-  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes (none while invisible); vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown + poison-green swirls on the dart's target; ice: light blue swirls + packed ice bits on the prison; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); storm: blue swirls + electric sparks on the struck target, blue swirl + end-rod column for the tornado; explosion: red-orange swirls + end-rod sparks (+ vanilla explosion particles for normal packs) at each blast, swirls on a ticking bomb; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
+  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes, and a trail of them while truly invisible; vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown + poison-green swirls on the dart's target; ice: light blue swirls + packed ice bits on the prison; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); storm: blue swirls + electric sparks on the struck target, blue swirl + end-rod column for the tornado; explosion: red-orange swirls + end-rod sparks (+ vanilla explosion particles for normal packs) at each blast, swirls on a ticking bomb; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
   Every gem: a puff of its colour when the cooldown is over ("ready", `Gem.tickReady`).
 - Cooldown text: while the primary/secondary (or a gem's extra timer from `extraTimers`, e.g. buff's double jump) is on
@@ -425,6 +426,12 @@ points, 1 point = 1 s, against the SMP's kit (diamond armor + Protection IV, dia
 - healing: 1 point per health. Movement given or taken: 0.5 per block.
 - typical, not the best case (no crit + Strength II; summons: the hits they usually land before dying).
 - minimum cycle 5 s, and at least 3 s cooldown after an effect.
+- RULES (user, 2026-12-31): every whole cycle 8-50 s (shorter ones got 8, longer ones 50; an ability worth less
+  than its 8 s may get stronger later instead), and NO ability may do more than 6.5 hearts (13 health) per use on
+  the kit, bursts counted as one use (all bombs, all daggers, a dash chain, a zone's whole time); you must be left
+  with 3-4 hearts from full. Exception: the fire gem fireball, max 7 hearts (14). Summons (golem, zombies, skeletons)
+  hurt over time and are counted separately. 60/min stays (50/min was discussed: skipped, it would make the gems
+  slower and more alike; to be decided after real fights).
 - hand-picked where it can't be measured (invisibility, afterimage, webs, no knockback, ice storm,
   turtle shield wall, the fireball: it also blows up terrain).
 The cooldown counts from when the effect is over: when used, the item cooldown is set to effect + cooldown
@@ -432,38 +439,38 @@ The cooldown counts from when the effect is over: when used, the item cooldown i
 damage + 0.5 s per block (before that 1.5 s / 0.75 s); it ignored armor, so normal hits got far too long cooldowns.
 | Gem | Typical value | Effect | Cooldown after |
 |---|---|---|---|
-| Strength | push ~11.5 blocks = 6 | - | 6 s |
-| Strength secondary | super hit (ignores Protection) ~8 instead of ~1 = +7 | - (starts on the hit) | 7 s |
-| Speed | shadow step ~5 blocks (2.5) + sword hit 3 | - | 6 s |
+| Strength | push ~11.5 blocks = 6 (min cycle 8) | - | 8 s |
+| Strength secondary | super hit (ignores Protection) ~8 instead of ~1 = +7 (min 8) | - (starts on the hit) | 8 s |
+| Speed | shadow step ~5 blocks (2.5) + sword hit 3 (min 8) | - | 8 s |
 | Speed secondary | afterimage 5 s: half the hits miss (hand) | 5 s | 30 s |
-| Buff | dash chain: 3 charges, +1 every 4 s (user: must match a Lunge spear; hits 20/14/8 before armor) | - | charges |
+| Buff | dash chain: 3 charges, +1 every 8 s (min cycle; was 4); hits 17/11.9/6.8 before armor = ~12 on the kit | - | charges |
 | Buff secondary | cobweb wall (hand) | 10 s | 20 s |
-| Gravity | no jumping + Slowness IV: ~104 blocks lost = 52 | 15 s | 37 s |
+| Gravity | no jumping + Slowness IV: ~104 blocks lost = 52 (max 50) | 15 s | 35 s |
 | Gravity secondary | no knockback (hand) | 10 s | 20 s |
 | Fire | true fire 10 + ~2 normal fire = 12 | 5 s | 7 s |
-| Fire secondary | fireball (hand: breaks terrain) | - (starts on firing; +15 s charge) | 81 s |
+| Fire secondary | fireball, max 51 explosion damage = 7 hearts on the kit (max cycle 50) | - (starts on firing; +15 s charge) | 35 s |
 | Void | levitate + Slowness X: ~24 blocks lost = 12 | 3 s | 9 s |
-| Void secondary | daggers: ~4 of 5 hit x 5 true = 20 | - (after the 5th; ~2 s throwing) | 18 s |
+| Void secondary | daggers: 5 x 2.5 true = 12.5 max (6.5-heart cap; was 5 each; cooldown not lowered yet) | - (after the 5th; ~2 s throwing) | 18 s |
 | Vampire | feast 6 true + 6 healing = 12 | - | 12 s |
 | Vampire secondary | bat form ~50 blocks flown = 25 | 5 s | 20 s |
 | Shadow | blindness 10 s (hand) | 10 s | 20 s |
-| Shadow secondary | 30 s true invisibility (hand) | 30 s (or until a crit) | 40 s |
+| Shadow secondary | 30 s true invisibility (hand) | 30 s (or until a crit) | 20 s (max 50) |
 | Turtle | Slowness IV 5 s (17 blocks = 8.5) + Resistance III saves ~3 = 12 | 5 s | 7 s |
-| Turtle secondary | shield wall, only axes break it (hand) | 15 s (or 5 axe hits) | 40 s |
+| Turtle secondary | shield wall, only axes break it (hand) | 15 s (or 5 axe hits) | 35 s (max 50) |
 | Heart | steal 3 max hearts for 30 s, you get them filled = 6 + 6 = 12 (user's limit: max 3 hearts) | 30 s | 3 s |
 | Heart secondary | +10 full hearts = 20 health | 15 s | 5 s |
 | Archer | poison dart: Poison II 5 s ~8 (Prot IV ~3) + Slowness I ~4 blocks (2) = ~5 (minimum cycle 5) | 5 s | 3 s |
 | Archer secondary | bear trap: 3 s stuck (~17 blocks = 8.5) + 6 true = ~15 | charges: 5, one back every 15 s | - |
 | Ice | prison: 28 blocks = 14 | 5 s | 9 s |
 | Ice secondary | ice storm (hand) | 15 s | 30 s |
-| Vitality | defeat evil, typically 5-6 true | - | 6 s |
-| Vitality secondary | blast zone 8 x 2 true = 16 | 8 s | 8 s |
+| Vitality | defeat evil, typically 5-6 true (min 8) | - | 8 s |
+| Vitality secondary | blast zone 8 x 1.5 true = 12 (cap; was 2/s = 16) | 8 s | 8 s |
 | Undead | 2 skeletons: ~5 arrow hits = ~5 (minimum 3 s after) | 10 s | 3 s |
-| Undead secondary | 4 zombies: ~12 hits x ~4.3 = 51 | 15 s | 36 s |
+| Undead secondary | 4 zombies: ~12 hits x ~4.3 = 51 (max 50) | 15 s | 35 s |
 | Storm | lightning 40 normal -> ~8.6 on the kit = 9 | - | 9 s |
 | Storm secondary | tornado: ~16 blocks moved per target (8) + 6 true on landing = ~14 per target, several targets (hand) | - | 20 s |
-| Explosion | sticky bomb: ~8 landed x ~70 % = ~6 (burst limit: 3 bombs) | charges: 3, one back every 15 s | - |
-| Explosion secondary | big explosion ~16 landed per target, everyone around (hand) | - | 30 s |
+| Explosion | sticky bomb: 26 raw = ~4.3 landed, all 3 = ~13 (cap; was 38) | charges: 3, one back every 15 s | - |
+| Explosion secondary | big explosion 50 raw = ~12.6 landed (cap; was 57), everyone around (hand) | - | 30 s |
 | Village | Regeneration III: ~8 healing | 5 s | 3 s |
 | Village secondary | golem: ~10 hits x ~5 = 50 | 15 s | 35 s |
 

@@ -30,7 +30,7 @@ public class StrengthGem extends Gem {
 
 	public StrengthGem() {
 		// push: target flies ~11.5 blocks x 0.5 s = 6 s (tools/balance/cooldowns.py)
-		super("strength_gem", "Strength Gem", ChatFormatting.RED, 0xE02020, 0, 6);
+		super("strength_gem", "Strength Gem", ChatFormatting.RED, 0xE02020, 0, 8); // push ~6; minimum cycle 8 (2026-12-31 band: every whole cycle 8-50 s)
 	}
 
 	@Override
@@ -68,7 +68,7 @@ public class StrengthGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 7; // doubled hit ignoring Protection ~8 instead of a normal ~1 = +7 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
+		return 8; // (2026-12-31 band: every whole cycle 8-50 s); was 7: doubled hit ignoring Protection ~8 instead of a normal ~1 = +7 (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	/** Charges the super attack; its cooldown starts on the hit (SuperAttack.useCharge), so this returns false. */

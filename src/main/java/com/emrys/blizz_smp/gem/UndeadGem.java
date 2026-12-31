@@ -72,7 +72,7 @@ public class UndeadGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 36; // 4 zombies, ~12 hits x 13 ignoring Protection (~4.3) = 51 over the 15 s (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
+		return 35; // 15 s + 35 = 50, the max cycle (2026-12-31 band: every whole cycle 8-50 s); was 36: 4 zombies, ~12 hits x 13 ignoring Protection (~4.3) = 51 over the 15 s (formula 2026-12-27: whole cycle (effect + cooldown) = typical value vs diamond + Prot IV, 1 point = 1 s)
 	}
 
 	@Override

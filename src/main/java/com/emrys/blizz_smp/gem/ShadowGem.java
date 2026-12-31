@@ -83,7 +83,7 @@ public class ShadowGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 40; // picked by hand
+		return 20; // 30 s invisible + 20 = 50, the max cycle (2026-12-31 band: every whole cycle 8-50 s); was 40 by hand
 	}
 
 	@Override
@@ -143,7 +143,15 @@ public class ShadowGem extends Gem {
 				HIDDEN_IDS.remove(player.getId());
 				reveal(player);
 				player.sendSystemMessage(Component.literal("You are visible again").withStyle(ChatFormatting.GRAY), true);
-			} else if ((entry.getValue() - now) % 20 == 0) {
+			} else {
+				if (now % 3 == 0) {
+					// a trail of dark swirls + witch sparks (user, 2026-12-31: others must see roughly where you are,
+					// fully hidden you could combo people like a voodoo doll)
+					Gems.SHADOW_GEM.colorParticles(player.level(), player.position().add(0, 1.0, 0), 4, 0.3, 0.5);
+					GemParticles.send(player.level(), ParticleTypes.WITCH, player.getX(), player.getY() + 1.0, player.getZ(), 2, 0.3, 0.5, 0.3, 0.0);
+				}
+			}
+			if (keep && (entry.getValue() - now) % 20 == 0) {
 				player.sendSystemMessage(Component.literal("Truly invisible: " + (entry.getValue() - now) / 20 + "s")
 					.withStyle(ChatFormatting.DARK_GRAY), true);
 			}
