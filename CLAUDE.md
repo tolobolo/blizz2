@@ -99,7 +99,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   vanilla's, so `/ally`.) The team id is saved on each player (persistent attachment `blizz_smp:ally_team`, kept on
   death). The ONLY thing a team does: gem abilities don't work on teammates; swords, bows etc. still hurt them
   (user's wish: you can still fight your ally). How (`Allies.areAllies(a, b)`, also for summons via their owner):
-  `findTarget` skips allies (all aimed primaries); bear trap, tornado, ice block nova, void daggers, buff dash hits
+  `findTarget` skips allies (all aimed primaries); bear trap, tornado, frost nova, void daggers, buff dash hits
   skip them; minions and the golem never target them; on-hit passives (vitality, ice, void, undead, archer, vampire)
   return early on an ally hit; Fabric ALLOW_DAMAGE cancels damage from a gem (our damage types = tag
   `blizz_smp:gem_ability` (add every new damage type to it!), GemStrike hits, summons, fire gem fireball, old ice storm
@@ -282,13 +282,16 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     (user: a cage fight): packed ice shell around a 5 x 5 wide, 3 high room centred between you (was 3 x 3) (walls, roof, floor; only into
     air blocks). Breakable, never drops (Fabric PlayerBlockBreakEvents.BEFORE: silk touch would give free ice); the
     rest removed after 5 s / on server stop (`IceGem.tickPrisons` / `removeAll`, only blocks still packed ice).
-    Secondary = ice block (user, 2026-12-31; replaced the ice storm: its random ice balls made the damage
-    inconsistent; `STORM_TAG` only stays to remove leftover storm ice balls on load): 3 s frozen in a block of ice
-    (a 2.2x packed ice item display; held in place every tick like the bear trap): immune to all damage (ALLOW_DAMAGE,
-    except bypasses_invulnerability: /kill, void), can't attack (AttackEntityCallback FAIL), use items (UseItemCallback
-    FAIL) or the primary. When it ends: frost nova: everyone within 4 blocks (not allies, `canFreeze`: leather
-    protects) gets 6 frost stacks = fully frozen (the passive's frost damage works on them at once). Ends without a
-    nova on death / gem change / logout. Effect 3 s + 22 s cooldown (by hand). Passive = frost hits (replaced "ice balls hit like a full bow +
+    Secondary = frost nova (user, 2026-12-31; replaced the ice storm: its random ice balls made the damage
+    inconsistent; `STORM_TAG` only stays to remove leftover storm ice balls on load. For a moment it first froze the
+    CASTER into an immune ice block; the user changed it): everyone else (not allies, not creative, `canFreeze`:
+    leather protects) in a box 5 blocks to each side, 2 down, 10 UP (user: catches mace users diving at you) is put
+    in an ice cube for 3 s (a packed ice item display following them): held at their x/z every tick, no upward
+    movement, but they still FALL and take fall damage, and can be hit (no immunity); can't attack
+    (AttackEntityCallback FAIL), use items (UseItemCallback FAIL) or gem abilities (`Gem.attack` / `Gem.use` check
+    `IceGem.inIceBlock`). They also get 6 frost stacks = fully frozen (the passive's frost bonus works at once; one
+    stack melts every 3 s, so fully frozen ~3 s, frost gone after ~18 s). The caster isn't frozen. Effect 3 s + 27 s
+    cooldown (by hand). Passive = frost hits (replaced "ice balls hit like a full bow +
     kills drop 0-5 ice balls" on the user's wish): every melee hit (AFTER_DAMAGE, direct entity = the player, not
     blocked) adds a frost stack to the target (max 6, one melts every 3 s without a hit; `IceGem.tickFrost`, in memory);
     vanilla ticksFrozen is held at stacks/6 of fully frozen (+2 for vanilla's thaw), so frost overlay and up to -50 %
@@ -303,7 +306,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     5-10, damage type `blizz_smp:defeat_evil` (bypasses_armor + bypasses_enchantments + bypasses_cooldown). Was +1
     per player kill of the target (vanilla stat): after a while everyone had 5+ kills, so it meant nothing. Secondary = blast zone 5 x 5 (2.5 each side of where you stood, -1..+3 high) for 8 s:
     everyone else inside takes 1.5 damage (defeat_evil) every second (was 2: 16 over the cap) (`VitalityGem.tickVitality`); its edge shows
-    gold swirls (exception to "particles only on primaries", like the ice block, so people see it).
+    gold swirls (exception to "particles only on primaries", like the frost nova, so people see it).
     Passive = armor shred: every melee hit (AFTER_DAMAGE, direct entity = the player, not blocked) adds a stack on
     the target (max 4), each -6 % armor (transient ARMOR ADD_MULTIPLIED_TOTAL modifier on the target: their armor
     bar shows it, anyone hitting them profits); one stack melts every 3 s without a hit (user: like the ice frost).
@@ -341,8 +344,11 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
     creeper 3; a vanilla `level.explode` with an ExplosionDamageCalculator that hurts/pushes nobody, interaction TNT =
     drops + tntExplodes game rule); the big explosion breaks blocks like power 3 (a creeper; user: like the bombs). 3 bombs, one back every 15 s ("bomb (n/3)" timer, like the dash
     charges; formula: ~8 landed x ~70 % sticking = ~6 per 15 s, kept under the formula because all 3 at once is a
-    burst). Secondary = big explosion around you: 50 at the middle (was 57) (full within 2 blocks, 50 % at 5):
-    ~6.3 hearts on the kit (user first wanted 7-9, then the 6.5-heart cap), 30 s cooldown by hand (hits everyone around).
+    burst). Secondary = big explosion around you, 8 s AFTER using it (user, 2026-12-31): a "BOOM in N" text display
+    (`mixin/TextDisplayAccessor`, tagged `blizz_smp_display`) floats over your head and ticks (faster in the last 3 s);
+    cancelled without a blast on death / gem change / logout / dimension change; the 30 s cooldown starts at the blast.
+    53 at the middle (was 57, then 50) (full within 2 blocks, 50 % at 5):
+    ~7 hearts on the kit (user first wanted 7-9, then the cap; it has the fireball's 7-heart exception), 30 s cooldown by hand (hits everyone around).
     Your own explosions hurt you too, but only 20 % (user: "80 % resistance to his own abilities"); self-kills don't
     change lives. Allies are skipped. Passive = adrenaline junkie: your armor -10 % (transient ARMOR
     ADD_MULTIPLIED_TOTAL, shown with a Strength icon via `keepStat`) and your melee hits x1.5 (`mixin/PlayerMixin`'s
@@ -360,7 +366,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
 - Particles: always through `GemParticles.send` (vanilla particle types only, so unmodded clients see them; no new
   particle types). It sets "override limiter" so they show even when a player has particles on Minimal/Decreased
   (plain `ServerLevel.sendParticles` is dropped by those settings), and only sends to players within 48 blocks. Only for PRIMARIES, never passives (user's choice: passives stay invisible), except
-  buff's double jump (user asked: white swirls + end-rod sparks at the feet, breeze jump sound) and some area secondaries (ice block, vitality zone, storm tornado) so people see them.
+  buff's double jump (user asked: white swirls + end-rod sparks at the feet, breeze jump sound) and some area secondaries (frost nova, vitality zone, storm tornado) so people see them.
   PvP texture packs often make some particle textures invisible (e.g. the user's DiamondSMP pack blanks
   flame, generic_0-7, big_smoke, explosion, lava, crit, sweep). So DON'T use particles built on those
   (dust, flame, small_flame, cloud, poof, smoke, portal, snowflake, dragon_breath...). Use ones with their own
@@ -369,7 +375,7 @@ Gems, heart and gem cycler are all `minecraft:echo_shard` stacks with extra data
   Each gem has a particle colour (`Gem` constructor):
   strength: red swirls + witch sparks on the pushed target, red swirls at the hand while the super attack is charged; speed: yellow swirls where you blink from, yellow swirls + electric sparks on the target you hit; buff: white swirls + end-rod trail for 0.75 s after the dash; gravity: gray swirls above the heavy
   target; fire: orange wax-glow + orange swirls around the hovering fireball (few while charging, many when charged);
-  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes, and a trail of them while truly invisible; vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown + poison-green swirls on the dart's target; ice: light blue swirls + packed ice bits on the prison, swirls on the ice block and a packed ice burst for the nova; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); storm: blue swirls + electric sparks on the struck target, blue swirl + end-rod column for the tornado; explosion: red-orange swirls + end-rod sparks (+ vanilla explosion particles for normal packs) at each blast, swirls on a ticking bomb; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
+  void: purple swirls + witch sparks at each circling dagger; shadow: dark swirls + witch sparks at the blinded target's eyes, and a trail of them while truly invisible; vampire: dark red swirls + damage-indicator hearts on the bitten target; turtle: teal swirls + wax glow on the slowed target, teal swirls on you; heart: pink swirls + damage-indicator hearts on the target; archer: brown + poison-green swirls on the dart's target; ice: light blue swirls + packed ice bits on the prison, a packed ice burst for the nova, swirls on everyone in an ice cube; vitality: gold swirls + end-rod beam on the smitten target; undead: dark green swirls + soul particles where minions appear (soul when they vanish); storm: blue swirls + electric sparks on the struck target, blue swirl + end-rod column for the tornado; explosion: red-orange swirls + end-rod sparks (+ vanilla explosion particles for normal packs) at each blast, swirls on a ticking bomb; village: green swirls + hearts on regeneration, happy-villager sparkles + green swirls
   around the golem (end-rod burst when it leaves).
   Every gem: a puff of its colour when the cooldown is over ("ready", `Gem.tickReady`).
 - Cooldown text: while the primary/secondary (or a gem's extra timer from `extraTimers`, e.g. buff's double jump) is on
@@ -431,10 +437,10 @@ points, 1 point = 1 s, against the SMP's kit (diamond armor + Protection IV, dia
 - RULES (user, 2026-12-31): every whole cycle 8-50 s (shorter ones got 8, longer ones 50; an ability worth less
   than its 8 s may get stronger later instead), and NO ability may do more than 6.5 hearts (13 health) per use on
   the kit, bursts counted as one use (all bombs, all daggers, a dash chain, a zone's whole time); you must be left
-  with 3-4 hearts from full. Exception: the fire gem fireball, max 7 hearts (14). Summons (golem, zombies, skeletons)
+  with 3-4 hearts from full. Exceptions: the fire gem fireball and the explosion gem's big explosion (8 s fuse), max 7 hearts (14). Summons (golem, zombies, skeletons)
   hurt over time and are counted separately. 60/min stays (50/min was discussed: skipped, it would make the gems
   slower and more alike; to be decided after real fights).
-- hand-picked where it can't be measured (invisibility, afterimage, webs, no knockback, ice block,
+- hand-picked where it can't be measured (invisibility, afterimage, webs, no knockback, frost nova,
   turtle shield wall, the fireball: it also blows up terrain).
 The cooldown counts from when the effect is over: when used, the item cooldown is set to effect + cooldown
 (`Gem(id, name, colour, particleColour, effectSeconds, cooldownSeconds)`). History: 1 s per heart of the MOST raw
@@ -464,7 +470,7 @@ damage + 0.5 s per block (before that 1.5 s / 0.75 s); it ignored armor, so norm
 | Archer | poison dart: Poison II 5 s ~8 (Prot IV ~3) + Slowness I ~4 blocks (2) = ~5 (minimum cycle 5) | 5 s | 3 s |
 | Archer secondary | bear trap: 3 s stuck (~17 blocks = 8.5) + 6 true = ~15 | charges: 5, one back every 15 s | - |
 | Ice | prison: 28 blocks = 14 | 5 s | 9 s |
-| Ice secondary | ice block: 3 s immune + frost nova (hand) | 3 s | 22 s |
+| Ice secondary | frost nova: everyone around 3 s in an ice cube + fully frozen (hand) | 3 s | 27 s |
 | Vitality | defeat evil, typically 5-6 true (min 8) | - | 8 s |
 | Vitality secondary | blast zone 8 x 1.5 true = 12 (cap; was 2/s = 16) | 8 s | 8 s |
 | Undead | 2 skeletons: ~5 arrow hits = ~5 (minimum 3 s after) | 10 s | 3 s |
@@ -472,7 +478,7 @@ damage + 0.5 s per block (before that 1.5 s / 0.75 s); it ignored armor, so norm
 | Storm | lightning 40 normal -> ~8.6 on the kit = 9 | - | 9 s |
 | Storm secondary | tornado: ~16 blocks moved per target (8) + 6 true on landing = ~14 per target, several targets (hand) | - | 20 s |
 | Explosion | sticky bomb: 26 raw = ~4.3 landed, all 3 = ~13 (cap; was 38) | charges: 3, one back every 15 s | - |
-| Explosion secondary | big explosion 50 raw = ~12.6 landed (cap; was 57), everyone around (hand) | - | 30 s |
+| Explosion secondary | big explosion 53 raw = ~13.9 landed (7-heart exception), everyone around, 8 s fuse (hand) | 8 s (fuse) | 30 s |
 | Village | Regeneration III: ~8 healing | 5 s | 3 s |
 | Village secondary | golem: ~10 hits x ~5 = 50 | 15 s | 35 s |
 

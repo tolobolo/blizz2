@@ -162,6 +162,9 @@ public abstract class Gem {
 
 	/** Left-click with this gem in the main hand (from mixin/ServerGamePacketListenerImplMixin): the primary. */
 	public void attack(ServerPlayer player, ItemStack stack) {
+		if (IceGem.inIceBlock(player)) {
+			return; // frozen in an ice cube: no abilities
+		}
 		if (leftClickFirst(player)) {
 			return;
 		}
@@ -184,6 +187,9 @@ public abstract class Gem {
 	public InteractionResult use(ServerPlayer player, ItemStack stack, boolean mainHand) {
 		if (!mainHand || !player.isShiftKeyDown()) {
 			return InteractionResult.PASS;
+		}
+		if (IceGem.inIceBlock(player)) {
+			return InteractionResult.FAIL; // frozen in an ice cube: no abilities
 		}
 		if (!hasSecondary()) {
 			player.sendSystemMessage(Component.literal(name + " has no secondary yet.").withStyle(ChatFormatting.GRAY), true);

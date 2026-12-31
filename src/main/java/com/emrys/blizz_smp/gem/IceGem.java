@@ -35,10 +35,11 @@ import net.minecraft.world.level.block.Blocks;
  * Light blue gem. Primary: ice prison: the player/mob you hit (3 blocks) and you are boxed in together
  *   for 5 s: packed ice walls, roof and floor around a 5 x 5 x 3 room (only into air blocks). Breakable (no drops);
  *   the rest is removed after 5 s / on server stop. A cage fight: nobody runs away.
- * Secondary (shift + right-click): ice block (user, 2026-12-31; replaced the ice storm, its random ice balls made the
- *   damage inconsistent): you are frozen into a block of ice for 3 s: immune to all damage, but you can't move,
- *   attack or use items. When it breaks, a frost nova fully freezes everyone within 4 blocks (6 frost stacks, so
- *   the passive's frost damage works on them at once; leather armor protects, like vanilla).
+ * Secondary (shift + right-click): frost nova (user, 2026-12-31; replaced the ice storm, its random ice balls made the
+ *   damage inconsistent; for a moment it froze YOU into an immune ice block first): everyone else in a box 5 blocks
+ *   to each side and 10 up (so mace users diving at you get caught) is put into an ice cube for 3 s: can't move
+ *   sideways, attack or use items, but still falls (and takes fall damage) and can be hit. They also get 6 frost
+ *   stacks = fully frozen, so the passive's frost damage works on them at once. Leather armor protects, like vanilla.
  * Passive (off hand): frost hits (replaced "ice balls hit like a bow + kills drop ice balls"): every melee hit adds a
  *   frost stack to the target (max 6; a stack melts every 3 s without a new hit). The vanilla frost follows the stacks
  *   (ticksFrozen = stacks / 6 of fully frozen: frost on the screen, up to -50 % speed); at 6 stacks it is fully frozen:
@@ -49,9 +50,9 @@ import net.minecraft.world.level.block.Blocks;
 public class IceGem extends Gem {
 	public static final String STORM_TAG = "blizz_smp_ice_storm";
 	private static final int BLOCK_SECONDS = 3;
-	private static final double NOVA_RADIUS = 4.0;
-	/** A player frozen in an ice block: held at pos until the given server tick; look = the ice they're in. */
-	private record IceBlock(ServerPlayer player, ServerLevel level, Vec3 pos, long until, net.minecraft.world.entity.Display.ItemDisplay look) {
+	private static final double NOVA_SIDE = 5.0, NOVA_UP = 10.0, NOVA_DOWN = 2.0;
+	/** Someone in an ice cube: held at x/z (y is free: they fall) until the given server tick; look = the ice. */
+	private record IceBlock(LivingEntity entity, ServerLevel level, double x, double z, long until, net.minecraft.world.entity.Display.ItemDisplay look) {
 	}
 	private static final Map<UUID, IceBlock> BLOCKS = new HashMap<>();
 	private static final int PRISON_SECONDS = 5;
@@ -72,7 +73,7 @@ public class IceGem extends Gem {
 
 	@Override
 	protected String secondaryDescription() {
-		return "Ice block 3s: immune but frozen in place; then a frost nova freezes everyone within 4 blocks";
+		return "Frost nova: everyone within 5 blocks (10 up) is frozen in an ice cube for 3s";
 	}
 
 	@Override
@@ -82,78 +83,72 @@ public class IceGem extends Gem {
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 22; // picked by hand: 3 s immune + freezing everyone around (whole cycle 25, inside 8-50)
+		return 27; // picked by hand: 3 s stuck (~8.5 per target, like the bear trap) + full frost, several targets (cycle 30)
 	}
 
 	@Override
 	protected boolean secondary(ServerPlayer player) {
-		if (BLOCKS.containsKey(player.getUUID())) {
-			return false;
-		}
-		ServerLevel level = player.level();
-		long now = level.getServer().getTickCount();
-		var look = Displays.spawn(level, player.position().add(0, 1.0, 0), new ItemStack(Items.PACKED_ICE), 2.2F);
-		BLOCKS.put(player.getUUID(), new IceBlock(player, level, player.position(), now + BLOCK_SECONDS * 20L, look));
-		player.setDeltaMovement(Vec3.ZERO);
-		player.syncVelocity = true;
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ICE_BALL_THROW, SoundSource.PLAYERS, 1.2F, 0.6F);
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.0F, 0.8F);
-		player.sendSystemMessage(Component.literal("Frozen in ice: immune for 3s").withStyle(ChatFormatting.AQUA), true);
-		return true;
-	}
-
-	/** True while the player is in an ice block (can't attack, use items or be hurt). */
-	public static boolean inIceBlock(net.minecraft.world.entity.Entity entity) {
-		return BLOCKS.containsKey(entity.getUUID());
-	}
-
-	/** Every server tick: players in ice blocks are held in place; when the time is up, the frost nova. */
-	public static void tickBlocks(MinecraftServer server) {
-		long now = server.getTickCount();
-		BLOCKS.values().removeIf(block -> {
-			ServerPlayer player = block.player();
-			boolean valid = !player.isRemoved() && player.isAlive() && player.level() == block.level()
-				&& Gems.gemOf(player) == Gems.ICE_GEM && !GemData.get(player).isDead()
-				&& server.getPlayerList().getPlayer(player.getUUID()) == player;
-			if (!valid || now >= block.until()) {
-				block.look().discard();
-				if (valid) {
-					nova(player);
-				}
-				return true;
-			}
-			Vec3 pos = block.pos();
-			if (player.position().distanceToSqr(pos) > 0.01) {
-				player.teleportTo(block.level(), pos.x, pos.y, pos.z, java.util.Set.of(), player.getYRot(), player.getXRot(), false);
-			}
-			player.setDeltaMovement(Vec3.ZERO);
-			player.resetFallDistance();
-			if (now % 5 == 0) {
-				Gems.ICE_GEM.colorParticles(block.level(), pos.add(0, 1.0, 0), 3, 0.6, 0.8);
-			}
-			return false;
-		});
-	}
-
-	/** The ice breaks: everyone (not allies, not leather-clad) within NOVA_RADIUS gets 6 frost stacks = fully frozen. */
-	private static void nova(ServerPlayer player) {
 		ServerLevel level = player.level();
 		Vec3 c = player.position();
 		long now = level.getServer().getTickCount();
-		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(NOVA_RADIUS),
+		int caught = 0;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
+			new AABB(c.x - NOVA_SIDE, c.y - NOVA_DOWN, c.z - NOVA_SIDE, c.x + NOVA_SIDE, c.y + NOVA_UP, c.z + NOVA_SIDE),
 			e -> e != player && e.isAlive() && !e.isSpectator() && e.canFreeze() && !Allies.areAllies(player, e)
-				&& e.position().distanceToSqr(c) <= NOVA_RADIUS * NOVA_RADIUS)) {
+				&& !(e instanceof ServerPlayer p && p.isCreative()) && !BLOCKS.containsKey(e.getUUID()))) {
+			var look = Displays.spawn(level, e.position().add(0, e.getBbHeight() / 2, 0), new ItemStack(Items.PACKED_ICE),
+				(float) Math.max(1.2, e.getBbHeight() * 1.1));
+			BLOCKS.put(e.getUUID(), new IceBlock(e, level, e.getX(), e.getZ(), now + BLOCK_SECONDS * 20L, look));
 			FROST_STACKS.put(e.getUUID(), new Frost(e, FROST_MAX, now));
 			e.setTicksFrozen(e.getTicksRequiredToFreeze() + 2);
 			if (e instanceof ServerPlayer hit) {
-				hit.sendSystemMessage(Component.literal("Frozen solid!").withStyle(ChatFormatting.AQUA), true);
+				hit.sendSystemMessage(Component.literal("Frozen in ice for 3s!").withStyle(ChatFormatting.AQUA), true);
 			}
+			caught++;
 		}
 		level.playSound(null, c.x, c.y, c.z, SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 1.5F, 0.7F);
 		level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.0F, 0.6F);
 		GemParticles.send(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()),
-			c.x, c.y + 1.0, c.z, 60, 1.5, 0.8, 1.5, 0.1);
-		Gems.ICE_GEM.colorParticles(level, c.add(0, 0.5, 0), 40, NOVA_RADIUS * 0.6, 0.4);
+			c.x, c.y + 1.0, c.z, 60, 2.0, 1.0, 2.0, 0.1);
+		Gems.ICE_GEM.colorParticles(level, c.add(0, 0.5, 0), 50, NOVA_SIDE * 0.6, 0.4);
+		player.sendSystemMessage(Component.literal("Frost nova: " + caught + " frozen").withStyle(ChatFormatting.AQUA), true);
+		return true;
+	}
+
+	/** True while the entity is in an ice cube (can't attack, use items or abilities). */
+	public static boolean inIceBlock(net.minecraft.world.entity.Entity entity) {
+		return BLOCKS.containsKey(entity.getUUID());
+	}
+
+	/** Every server tick: everyone in an ice cube is held at their x/z (they still fall); the cube follows them. */
+	public static void tickBlocks(MinecraftServer server) {
+		long now = server.getTickCount();
+		BLOCKS.values().removeIf(block -> {
+			LivingEntity e = block.entity();
+			if (now >= block.until() || e.isRemoved() || !e.isAlive() || e.level() != block.level()) {
+				block.look().discard();
+				if (e.isAlive() && !e.isRemoved()) {
+					block.level().playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 0.8F, 1.4F);
+				}
+				return true;
+			}
+			double dx = e.getX() - block.x(), dz = e.getZ() - block.z();
+			if (dx * dx + dz * dz > 0.0025) {
+				if (e instanceof ServerPlayer p) {
+					p.teleportTo(block.level(), block.x(), p.getY(), block.z(), java.util.Set.of(), p.getYRot(), p.getXRot(), false);
+				} else {
+					e.setPos(block.x(), e.getY(), block.z());
+				}
+			}
+			Vec3 v = e.getDeltaMovement();
+			e.setDeltaMovement(0, Math.min(v.y, 0.0), 0); // no jumping or flying up; falling (and fall damage) stays
+			e.syncVelocity = true;
+			block.look().snapTo(e.getX(), e.getY() + e.getBbHeight() / 2, e.getZ(), 0, 0);
+			if (now % 5 == 0) {
+				Gems.ICE_GEM.colorParticles(block.level(), e.position().add(0, e.getBbHeight() / 2, 0), 2, 0.4, 0.6);
+			}
+			return false;
+		});
 	}
 
 	public static void init() {
@@ -167,10 +162,7 @@ public class IceGem extends Gem {
 			}
 			return true;
 		});
-		// in an ice block: immune to everything but /kill and the void
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-			!(inIceBlock(entity) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)));
-		// ... and can't attack or use items
+		// in an ice cube: can't attack or use items (can still be hurt)
 		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
 			inIceBlock(player) ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
 		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) ->

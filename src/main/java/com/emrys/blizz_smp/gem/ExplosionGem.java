@@ -41,7 +41,9 @@ import org.jspecify.annotations.Nullable;
  * Primary: sticky bomb, thrown like a snowball; sticks to the first player/mob or block it hits and blows up 1.5 s
  *   later: 38 explosion damage at the middle (armor + Protection count: ~4 hearts on diamond + Protection IV, a naked
  *   player dies), less further out (40 % at 3.5 blocks). 3 bombs, one back every 15 s. Ticks 2 s after sticking.
- * Secondary: big explosion around you: 57 damage at the middle (~8 hearts on the kit), 50 % at 5 blocks.
+ * Secondary: big explosion around you, 8 s after using it (a countdown floats over your head, ticking): 53 damage
+ *   at the middle (~7 hearts on the kit: the fireball's exception to the 6.5-heart cap, user 2026-12-31), 50 % at
+ *   5 blocks. Cancelled (no blast) on death, gem change or logout.
  * Your own explosions hurt you too, but only 20 % (user: 80 % resistance to your own abilities). Bombs break blocks
  *   like a power-2 explosion (TNT 4, creeper 3), the big explosion like a power-3 one (a creeper).
  * Passive (off hand): adrenaline junkie: your armor -10 %, your melee hits +50 % (mixin/PlayerMixin).
@@ -80,7 +82,12 @@ public class ExplosionGem extends Gem {
 		}
 	};
 
-	private static final float BLAST_DAMAGE = 50.0F; // ~12.6 on the kit (2026-12-31: max 6.5 hearts per use; was 57 = ~8 hearts)
+	private static final float BLAST_DAMAGE = 53.0F; // ~13.9 = 7 hearts on the kit (fireball's exception, 2026-12-31; was 57, then 50)
+	private static final int FUSE_TICKS = 8 * 20;
+	/** Players whose big explosion is counting down: blows up at tick at; label = the countdown over their head. */
+	private record Fuse(ServerPlayer player, long at, net.minecraft.world.entity.Display.TextDisplay label) {
+	}
+	private static final Map<UUID, Fuse> FUSES = new HashMap<>();
 	private static final double BLAST_FULL = 2.0, BLAST_RADIUS = 5.0;
 	private static final float BLAST_EDGE = 0.5F;
 
@@ -146,12 +153,12 @@ public class ExplosionGem extends Gem {
 
 	@Override
 	protected String secondaryDescription() {
-		return "Big explosion around you: ~6 hearts on armor in the middle, less at 5 blocks (you take 20%)";
+		return "Big explosion around you 8s later: ~7 hearts on armor in the middle, less at 5 blocks (you take 20%)";
 	}
 
 	@Override
 	protected int secondaryEffectSeconds() {
-		return 0;
+		return FUSE_TICKS / 20; // the countdown; the 30 s cooldown starts when it blows up
 	}
 
 	@Override
@@ -161,11 +168,61 @@ public class ExplosionGem extends Gem {
 
 	@Override
 	protected boolean secondary(ServerPlayer player) {
+		if (FUSES.containsKey(player.getUUID())) {
+			return false;
+		}
 		ServerLevel level = player.level();
-		Vec3 at = player.position().add(0, 1.0, 0);
-		explode(level, player, at, BLAST_DAMAGE, BLAST_FULL, BLAST_RADIUS, BLAST_EDGE, true);
-		level.explode(null, null, BLOCKS_ONLY, at.x, at.y, at.z, BLAST_BLOCK_POWER, false, Level.ExplosionInteraction.TNT);
+		var label = new net.minecraft.world.entity.Display.TextDisplay(net.minecraft.world.entity.EntityTypes.TEXT_DISPLAY, level);
+		label.setBillboardConstraints(net.minecraft.world.entity.Display.BillboardConstraints.CENTER);
+		label.setPosRotInterpolationDuration(1);
+		label.setTransformation(new com.mojang.math.Transformation(null, null, new org.joml.Vector3f(1.6F, 1.6F, 1.6F), null));
+		label.setPos(player.getX(), player.getY() + player.getBbHeight() + 0.5, player.getZ());
+		level.addFreshEntity(label);
+		label.addTag(Displays.TAG); // leftovers removed on load
+		FUSES.put(player.getUUID(), new Fuse(player, level.getServer().getTickCount() + FUSE_TICKS, label));
+		setCountdown(label, FUSE_TICKS / 20);
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TNT_PRIMED, SoundSource.PLAYERS, 1.0F, 1.0F);
 		return true;
+	}
+
+	private static void setCountdown(net.minecraft.world.entity.Display.TextDisplay label, int seconds) {
+		((com.emrys.blizz_smp.mixin.TextDisplayAccessor) label).blizz_smp$setText(
+			net.minecraft.network.chat.Component.literal("BOOM in " + seconds)
+				.withStyle(seconds <= 3 ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.GOLD, net.minecraft.ChatFormatting.BOLD));
+	}
+
+	/** Every server tick: countdowns follow their player, tick, and blow up. */
+	private static void tickFuses(MinecraftServer server) {
+		long now = server.getTickCount();
+		FUSES.values().removeIf(fuse -> {
+			ServerPlayer player = fuse.player();
+			boolean valid = !player.isRemoved() && player.isAlive() && server.getPlayerList().getPlayer(player.getUUID()) == player
+				&& Gems.gemOf(player) == Gems.EXPLOSION_GEM && !GemData.get(player).isDead();
+			if (!valid || now >= fuse.at()) {
+				fuse.label().discard();
+				if (valid) {
+					ServerLevel level = player.level();
+					Vec3 at = player.position().add(0, 1.0, 0);
+					explode(level, player, at, BLAST_DAMAGE, BLAST_FULL, BLAST_RADIUS, BLAST_EDGE, true);
+					level.explode(null, null, BLOCKS_ONLY, at.x, at.y, at.z, BLAST_BLOCK_POWER, false, Level.ExplosionInteraction.TNT);
+				}
+				return true;
+			}
+			long left = fuse.at() - now;
+			if (fuse.label().level() != player.level()) {
+				fuse.label().discard();
+				return true; // changed dimension: no blast
+			}
+			fuse.label().snapTo(player.getX(), player.getY() + player.getBbHeight() + 0.5, player.getZ(), 0, 0);
+			if (left % 20 == 0) {
+				setCountdown(fuse.label(), (int) (left / 20));
+			}
+			if (left % (left <= 60 ? 5 : 20) == 0) { // ticking, faster in the last 3 s
+				player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.NOTE_BLOCK_HAT.value(),
+					SoundSource.PLAYERS, 1.0F, left <= 60 ? 2.0F : 1.4F);
+			}
+			return false;
+		});
 	}
 
 	/** Explosion damage (armor and Protection count, Blast Protection too) around pos; the owner only 20 %. No blocks broken. */
@@ -200,6 +257,7 @@ public class ExplosionGem extends Gem {
 	/** Every server tick: bombs fly, stick, tick down and blow up; bombs come back. */
 	public static void tickExplosion(MinecraftServer server) {
 		long now = server.getTickCount();
+		tickFuses(server);
 		BOMBS.removeIf(bomb -> !tickBomb(server, bomb));
 		CHARGES.entrySet().removeIf(entry -> {
 			if (server.getPlayerList().getPlayer(entry.getKey()) == null) {
@@ -291,6 +349,8 @@ public class ExplosionGem extends Gem {
 	public static void removeAll() {
 		BOMBS.forEach(bomb -> bomb.look.discard());
 		BOMBS.clear();
+		FUSES.values().forEach(fuse -> fuse.label().discard());
+		FUSES.clear();
 	}
 
 	@Override
