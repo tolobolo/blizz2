@@ -70,7 +70,7 @@ public final class GemKeeper {
 			TurtleGem.tickShells(server);
 			HeartGem.tickHearts(server);
 			ArcherGem.tickArcher(server);
-			IceGem.tickStorms(server);
+			IceGem.tickBlocks(server);
 			IceGem.tickPrisons(server);
 			IceGem.tickFrost(server);
 			SpeedGem.tickSpeed(server);

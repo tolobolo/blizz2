@@ -18,7 +18,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.stats.Stats;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,8 +29,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Pale gold gem.
- * Primary: defeat evil: the player/mob you aim at (3 blocks) takes 5 damage + 1 per player kill it has (vanilla stat
- *   "Players Killed", counted up to 5), so 5-10, through armor (blizz_smp:defeat_evil). Mobs have no kills: 5.
+ * Primary: defeat evil: the player/mob you aim at (3 blocks) takes 5 damage + 1 per heart YOU are missing (up to 5),
+ *   so 5-10, through armor and Protection (blizz_smp:defeat_evil). Strongest when you're losing (user, 2026-12-31;
+ *   was +1 per player kill of the target, but after a while everyone had 5+ kills).
  * Secondary: blast zone 5 x 5 around where you stand, 8 s: everyone else inside takes 1 heart every second.
  * Passive (off hand): armor shred: every melee hit takes 6 % of the target's armor away (max 4 stacks = 24 %); one
  *   stack melts every 3 s without a hit, like the ice frost. A transient ARMOR modifier on the target: their armor
@@ -70,7 +70,7 @@ public class VitalityGem extends Gem {
 
 	@Override
 	protected String primaryDescription() {
-		return "Defeat evil: 5 damage + 1 per player they killed (max 10), through armor";
+		return "Defeat evil: 5 damage + 1 per heart you are missing (max 10), through armor";
 	}
 
 	@Override
@@ -79,8 +79,9 @@ public class VitalityGem extends Gem {
 		if (target == null) {
 			return false; // a miss costs nothing
 		}
-		int kills = target instanceof ServerPlayer hit ? hit.getStats().getValue(Stats.CUSTOM.get(Stats.PLAYER_KILLS)) : 0;
-		float damage = EVIL_BASE + Math.min(kills, EVIL_KILL_CAP);
+		// +1 per heart YOU are missing (user, 2026-12-31; was +1 per player kill of the target: after a while everyone had 5+)
+		int missing = (int) Math.floor((player.getMaxHealth() - player.getHealth()) / 2.0F);
+		float damage = EVIL_BASE + Math.min(missing, EVIL_KILL_CAP);
 		ServerLevel level = player.level();
 		target.hurtServer(level, evil(level, player), damage);
 		Vec3 at = target.position().add(0, target.getBbHeight() / 2, 0);
@@ -89,8 +90,7 @@ public class VitalityGem extends Gem {
 		level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.TRIDENT_THUNDER.value(),
 			SoundSource.PLAYERS, 0.5F, 1.6F);
 		if (target instanceof ServerPlayer hit) {
-			hit.sendSystemMessage(Component.literal(kills > 0 ? "Your " + kills + " kill(s) weigh on you..." : "Smitten!")
-				.withStyle(ChatFormatting.GOLD), true);
+			hit.sendSystemMessage(Component.literal("Smitten!").withStyle(ChatFormatting.GOLD), true);
 		}
 		return true;
 	}

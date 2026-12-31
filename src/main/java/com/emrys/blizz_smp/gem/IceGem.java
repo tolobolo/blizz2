@@ -35,10 +35,10 @@ import net.minecraft.world.level.block.Blocks;
  * Light blue gem. Primary: ice prison: the player/mob you hit (3 blocks) and you are boxed in together
  *   for 5 s: packed ice walls, roof and floor around a 5 x 5 x 3 room (only into air blocks). Breakable (no drops);
  *   the rest is removed after 5 s / on server stop. A cage fight: nobody runs away.
- * Secondary (shift + right-click): ice storm for 15 s around you (5 blocks, moves with you, snow falls in it): everyone else in it
- *   freezes like in powder snow (frost on the screen, slower, then 1 damage every 2 s once fully frozen; leather
- *   armor protects, like vanilla), and ice balls rain down in it (4 a second, from 8 blocks up). The storm's ice
- *   balls never hurt you and do normal ice ball damage.
+ * Secondary (shift + right-click): ice block (user, 2026-12-31; replaced the ice storm, its random ice balls made the
+ *   damage inconsistent): you are frozen into a block of ice for 3 s: immune to all damage, but you can't move,
+ *   attack or use items. When it breaks, a frost nova fully freezes everyone within 4 blocks (6 frost stacks, so
+ *   the passive's frost damage works on them at once; leather armor protects, like vanilla).
  * Passive (off hand): frost hits (replaced "ice balls hit like a bow + kills drop ice balls"): every melee hit adds a
  *   frost stack to the target (max 6; a stack melts every 3 s without a new hit). The vanilla frost follows the stacks
  *   (ticksFrozen = stacks / 6 of fully frozen: frost on the screen, up to -50 % speed); at 6 stacks it is fully frozen:
@@ -48,14 +48,12 @@ import net.minecraft.world.level.block.Blocks;
  */
 public class IceGem extends Gem {
 	public static final String STORM_TAG = "blizz_smp_ice_storm";
-	private static final int STORM_SECONDS = 15;
-	private static final double STORM_RADIUS = 5.0;
-	private static final double STORM_HEIGHT = 8.0;
-	/** Freeze ticks added per tick; vanilla takes 2 away every tick outside powder snow, so +6 net: fully frozen
-	 *  (140 ticks) in ~1.2 s, 3x faster than powder snow (user's wish). */
-	private static final int FREEZE_PER_TICK = 8;
-	/** Players with the storm -> server tick when it ends. In memory. */
-	private static final Map<UUID, Long> STORMS = new HashMap<>();
+	private static final int BLOCK_SECONDS = 3;
+	private static final double NOVA_RADIUS = 4.0;
+	/** A player frozen in an ice block: held at pos until the given server tick; look = the ice they're in. */
+	private record IceBlock(ServerPlayer player, ServerLevel level, Vec3 pos, long until, net.minecraft.world.entity.Display.ItemDisplay look) {
+	}
+	private static final Map<UUID, IceBlock> BLOCKS = new HashMap<>();
 	private static final int PRISON_SECONDS = 5;
 	private static final double PRISON_RANGE = 3.0; // normal hit range (was 2 + feet max 2 apart: most real hits failed)
 	/** Ice blocks of a prison, removed at removeAt (server tick) if still packed ice. In memory. */
@@ -74,70 +72,88 @@ public class IceGem extends Gem {
 
 	@Override
 	protected String secondaryDescription() {
-		return "Ice storm around you for 15s: freezes everyone in it, ice balls rain down";
+		return "Ice block 3s: immune but frozen in place; then a frost nova freezes everyone within 4 blocks";
 	}
 
 	@Override
 	protected int secondaryEffectSeconds() {
-		return STORM_SECONDS;
+		return BLOCK_SECONDS;
 	}
 
 	@Override
 	protected int secondaryCooldownSeconds() {
-		return 30; // picked by hand: freeze damage ~6 + slowdown + a few ice ball hits
+		return 22; // picked by hand: 3 s immune + freezing everyone around (whole cycle 25, inside 8-50)
 	}
 
 	@Override
 	protected boolean secondary(ServerPlayer player) {
-		STORMS.put(player.getUUID(), (long) player.level().getServer().getTickCount() + STORM_SECONDS * 20L);
-		player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-			SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.0F, 0.6F);
-		player.sendSystemMessage(Component.literal("Ice storm for 15s").withStyle(ChatFormatting.AQUA), true);
+		if (BLOCKS.containsKey(player.getUUID())) {
+			return false;
+		}
+		ServerLevel level = player.level();
+		long now = level.getServer().getTickCount();
+		var look = Displays.spawn(level, player.position().add(0, 1.0, 0), new ItemStack(Items.PACKED_ICE), 2.2F);
+		BLOCKS.put(player.getUUID(), new IceBlock(player, level, player.position(), now + BLOCK_SECONDS * 20L, look));
+		player.setDeltaMovement(Vec3.ZERO);
+		player.syncVelocity = true;
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ICE_BALL_THROW, SoundSource.PLAYERS, 1.2F, 0.6F);
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.0F, 0.8F);
+		player.sendSystemMessage(Component.literal("Frozen in ice: immune for 3s").withStyle(ChatFormatting.AQUA), true);
 		return true;
 	}
 
-	/** Every server tick: storms follow their player, freeze who is inside and drop ice balls. */
-	public static void tickStorms(MinecraftServer server) {
+	/** True while the player is in an ice block (can't attack, use items or be hurt). */
+	public static boolean inIceBlock(net.minecraft.world.entity.Entity entity) {
+		return BLOCKS.containsKey(entity.getUUID());
+	}
+
+	/** Every server tick: players in ice blocks are held in place; when the time is up, the frost nova. */
+	public static void tickBlocks(MinecraftServer server) {
 		long now = server.getTickCount();
-		STORMS.entrySet().removeIf(entry -> {
-			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-			if (player == null || now >= entry.getValue() || !player.isAlive() || Gems.gemOf(player) != Gems.ICE_GEM
-				|| GemData.get(player).isDead()) {
+		BLOCKS.values().removeIf(block -> {
+			ServerPlayer player = block.player();
+			boolean valid = !player.isRemoved() && player.isAlive() && player.level() == block.level()
+				&& Gems.gemOf(player) == Gems.ICE_GEM && !GemData.get(player).isDead()
+				&& server.getPlayerList().getPlayer(player.getUUID()) == player;
+			if (!valid || now >= block.until()) {
+				block.look().discard();
+				if (valid) {
+					nova(player);
+				}
 				return true;
 			}
-			ServerLevel level = player.level();
-			Vec3 center = player.position();
-			for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class,
-				new AABB(center, center).inflate(STORM_RADIUS, 3.0, STORM_RADIUS),
-				e -> e != player && e.isAlive() && !e.isSpectator() && e.canFreeze() && !Allies.areAllies(player, e)
-					&& e.position().subtract(center).horizontalDistance() <= STORM_RADIUS)) {
-				entity.setTicksFrozen(Math.min(entity.getTicksFrozen() + FREEZE_PER_TICK, entity.getTicksRequiredToFreeze() + 2));
+			Vec3 pos = block.pos();
+			if (player.position().distanceToSqr(pos) > 0.01) {
+				player.teleportTo(block.level(), pos.x, pos.y, pos.z, java.util.Set.of(), player.getYRot(), player.getXRot(), false);
 			}
-			for (int i = 0; i < 8; i++) { // snow falling in the storm (user's wish, the one secondary with particles)
-				double a = level.getRandom().nextDouble() * 2 * Math.PI;
-				double d = Math.sqrt(level.getRandom().nextDouble()) * STORM_RADIUS;
-				double x = center.x + Math.cos(a) * d;
-				double y = center.y + level.getRandom().nextDouble() * 4.0;
-				double z = center.z + Math.sin(a) * d;
-				// snowflake for normal packs, snowball bits for PvP packs that blank generic particle textures
-				GemParticles.send(level, ParticleTypes.SNOWFLAKE, x, y, z, 1, 0, 0, 0, 0.0);
-				GemParticles.send(level, new ItemParticleOption(ParticleTypes.ITEM, Items.SNOWBALL), x, y + 0.5, z, 1, 0, 0, 0, 0.0);
-			}
-			if (now % 3 == 0) { // bigger circle, more ice balls
-				double angle = level.getRandom().nextDouble() * 2 * Math.PI;
-				double r = Math.sqrt(level.getRandom().nextDouble()) * STORM_RADIUS;
-				Vec3 at = center.add(Math.cos(angle) * r, STORM_HEIGHT, Math.sin(angle) * r);
-				IceBall ball = new IceBall(level, at.x, at.y, at.z, new ItemStack(Items.ICE_BALL));
-				ball.setOwner(player);
-				ball.shoot(0, -1, 0, 1.0F, 2.0F);
-				level.addFreshEntity(ball);
-				ball.addTag(STORM_TAG);
-			}
-			if (now % 20 == 0) {
-				level.playSound(null, center.x, center.y, center.z, SoundEvents.ICE_BALL_THROW, SoundSource.PLAYERS, 0.6F, 0.6F);
+			player.setDeltaMovement(Vec3.ZERO);
+			player.resetFallDistance();
+			if (now % 5 == 0) {
+				Gems.ICE_GEM.colorParticles(block.level(), pos.add(0, 1.0, 0), 3, 0.6, 0.8);
 			}
 			return false;
 		});
+	}
+
+	/** The ice breaks: everyone (not allies, not leather-clad) within NOVA_RADIUS gets 6 frost stacks = fully frozen. */
+	private static void nova(ServerPlayer player) {
+		ServerLevel level = player.level();
+		Vec3 c = player.position();
+		long now = level.getServer().getTickCount();
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(NOVA_RADIUS),
+			e -> e != player && e.isAlive() && !e.isSpectator() && e.canFreeze() && !Allies.areAllies(player, e)
+				&& e.position().distanceToSqr(c) <= NOVA_RADIUS * NOVA_RADIUS)) {
+			FROST_STACKS.put(e.getUUID(), new Frost(e, FROST_MAX, now));
+			e.setTicksFrozen(e.getTicksRequiredToFreeze() + 2);
+			if (e instanceof ServerPlayer hit) {
+				hit.sendSystemMessage(Component.literal("Frozen solid!").withStyle(ChatFormatting.AQUA), true);
+			}
+		}
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 1.5F, 0.7F);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.0F, 0.6F);
+		GemParticles.send(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()),
+			c.x, c.y + 1.0, c.z, 60, 1.5, 0.8, 1.5, 0.1);
+		Gems.ICE_GEM.colorParticles(level, c.add(0, 0.5, 0), 40, NOVA_RADIUS * 0.6, 0.4);
 	}
 
 	public static void init() {
@@ -151,10 +167,14 @@ public class IceGem extends Gem {
 			}
 			return true;
 		});
-		// the storm's ice balls never hurt the one who called it
+		// in an ice block: immune to everything but /kill and the void
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-			!(source.getDirectEntity() != null && source.getDirectEntity().entityTags().contains(STORM_TAG)
-				&& source.getEntity() == entity));
+			!(inIceBlock(entity) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)));
+		// ... and can't attack or use items
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+			inIceBlock(player) ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
+		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) ->
+			inIceBlock(player) ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
 		// passive: frost hits (melee only: the direct entity is the player; never from our own frost damage)
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
 			if (Allies.allyHit(source, entity)) {
@@ -212,6 +232,9 @@ public class IceGem extends Gem {
 
 	@Override
 	protected boolean primary(ServerPlayer player) {
+		if (inIceBlock(player)) {
+			return false; // frozen: no abilities
+		}
 		LivingEntity target = GravityGem.findTarget(player, PRISON_RANGE);
 		if (target == null || target.position().subtract(player.position()).horizontalDistance() > 4.5) {
 			return false; // a miss costs nothing
@@ -262,6 +285,8 @@ public class IceGem extends Gem {
 	public static void removeAll() {
 		PRISONS.forEach(IceGem::removePrison);
 		PRISONS.clear();
+		BLOCKS.values().forEach(block -> block.look().discard());
+		BLOCKS.clear();
 	}
 
 	private static void removePrison(Prison prison) {
