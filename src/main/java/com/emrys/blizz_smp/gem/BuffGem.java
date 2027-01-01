@@ -159,7 +159,7 @@ public class BuffGem extends Gem {
 		LAST_DASH.put(uuid, new long[] {now, step});
 		DASH_STEP.put(uuid, step);
 		if (charges == DASH_MAX) {
-			NEXT_CHARGE.put(uuid, now + DASH_CHARGE_TICKS);
+			NEXT_CHARGE.put(uuid, now + scaled(DASH_CHARGE_TICKS));
 		}
 		CHARGES.put(uuid, charges - 1);
 		if (charges - 1 == 0) { // empty: show the wait on the item until the next dash comes back
@@ -190,7 +190,7 @@ public class BuffGem extends Gem {
 			if (entry.getValue() < DASH_MAX && next != null && now >= next) {
 				entry.setValue(entry.getValue() + 1);
 				if (entry.getValue() < DASH_MAX) {
-					NEXT_CHARGE.put(entry.getKey(), now + DASH_CHARGE_TICKS);
+					NEXT_CHARGE.put(entry.getKey(), now + scaled(DASH_CHARGE_TICKS));
 				} // full: NEXT_CHARGE stays (in the past) so the action bar says "dash (n/n) ready!"
 			}
 			return false;

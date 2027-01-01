@@ -132,7 +132,7 @@ public class ExplosionGem extends Gem {
 			return false;
 		}
 		if (charges == BOMB_MAX) {
-			NEXT_CHARGE.put(uuid, now + BOMB_CHARGE_TICKS);
+			NEXT_CHARGE.put(uuid, now + scaled(BOMB_CHARGE_TICKS));
 		}
 		CHARGES.put(uuid, charges - 1);
 		if (charges - 1 == 0) {
@@ -268,7 +268,7 @@ public class ExplosionGem extends Gem {
 			if (entry.getValue() < BOMB_MAX && next != null && now >= next) {
 				entry.setValue(entry.getValue() + 1);
 				if (entry.getValue() < BOMB_MAX) {
-					NEXT_CHARGE.put(entry.getKey(), now + BOMB_CHARGE_TICKS);
+					NEXT_CHARGE.put(entry.getKey(), now + scaled(BOMB_CHARGE_TICKS));
 				} // full: NEXT_CHARGE stays (in the past) so the action bar says "bomb (3/3) ready!"
 			}
 			return false;

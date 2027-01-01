@@ -209,10 +209,19 @@ public abstract class Gem {
 			return InteractionResult.CONSUME;
 		}
 		if (secondary(player)) {
-			int ticks = (secondaryEffectSeconds() + secondaryCooldownSeconds()) * 20;
+			int ticks = secondaryEffectSeconds() * 20 + scaled(secondaryCooldownSeconds() * 20);
 			secondaryReadyAt.put(player.getUUID(), (long) player.level().getServer().getTickCount() + ticks);
 		}
 		return InteractionResult.CONSUME;
+	}
+
+	/** Cooldowns are multiplied by this (only the cooldown part, not the effect); set by blizz_events' blood moon
+	 *  through api/BlizzSmpApi. 1 = normal. In memory. */
+	public static double cooldownMultiplier = 1.0;
+
+	/** Cooldown ticks after the multiplier (at least 1). */
+	public static int scaled(int ticks) {
+		return Math.max(1, (int) Math.round(ticks * cooldownMultiplier));
 	}
 
 	/** Server tick when each player's secondary cooldown ends. */
@@ -223,7 +232,7 @@ public abstract class Gem {
 	 * invisibility). Its effect is over by then, so only secondaryCooldownSeconds is counted.
 	 */
 	public void startSecondaryCooldown(ServerPlayer player) {
-		int ticks = secondaryCooldownSeconds() * 20;
+		int ticks = scaled(secondaryCooldownSeconds() * 20);
 		secondaryReadyAt.put(player.getUUID(), (long) player.level().getServer().getTickCount() + ticks);
 	}
 
@@ -232,7 +241,7 @@ public abstract class Gem {
 
 	/** Puts this gem's primary on cooldown for the player. */
 	public void startCooldown(ServerPlayer player) {
-		int ticks = (effectSeconds + cooldownSeconds) * 20;
+		int ticks = effectSeconds * 20 + scaled(cooldownSeconds * 20);
 		player.getCooldowns().addCooldown(cooldownGroup(), ticks);
 		readyAt.put(player.getUUID(), (long) player.level().getServer().getTickCount() + ticks);
 	}

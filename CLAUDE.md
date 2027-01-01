@@ -526,6 +526,12 @@ hovering over the hand; first person stays vanilla, user 2026-12-28), add the ge
   - `GemStrike`: ability hits that ignore Protection (`mixin/LivingEntityMixin` on getDamageAfterMagicAbsorb)
   - `Allies`: gem teams, `/ally` (gems don't work on teammates)
   - `GemCommand`: `/gem get` (everyone), `/gem give`, `/gem remove`, `/gem item`, `/gem lives` (op)
+- `api/BlizzSmpApi`: for other mods, called by REFLECTION from `../blizz_events` (`GemsBridge`): keep its method
+  names. `setGemCooldownMultiplier(double)` sets `Gem.cooldownMultiplier` (blood moon 0.5): `Gem.scaled(ticks)` scales
+  only the COOLDOWN part of primary/secondary (not the effect) and the charge timers (buff dashes, archer traps,
+  explosion bombs); not passive timers (double jump, mace smash, mark). In memory, 1 = normal.
+  `createItem("heart"|"gem_cycler")`: a gem book (the giant boss's rare drop). `allyTeam(player)`: the /ally team id ("" = none;
+  blizz_events' hunt scores allies together).
 - `mixin/SlotMixin`: gems can't be put into chests or other non-player containers; none of our items into crafting grids
 - `mixin/ShulkerBoxSlotMixin`, `mixin/BundleContentsMixin`: no gems in shulker boxes / bundles
 - `src/main/resources/fabric.mod.json`: mod metadata

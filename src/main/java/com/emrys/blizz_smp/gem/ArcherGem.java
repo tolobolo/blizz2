@@ -205,7 +205,7 @@ public class ArcherGem extends Gem {
 		}
 		TRAPS.add(new Trap(player.getUUID(), level, Vec3.atBottomCenterOf(at), now + TRAP_LIFE_TICKS));
 		if (charges == TRAP_MAX) {
-			NEXT_CHARGE.put(player.getUUID(), now + TRAP_CHARGE_TICKS);
+			NEXT_CHARGE.put(player.getUUID(), now + scaled(TRAP_CHARGE_TICKS));
 		}
 		CHARGES.put(player.getUUID(), charges - 1);
 		// only the owner hears and sees the placing
@@ -305,7 +305,7 @@ public class ArcherGem extends Gem {
 			if (entry.getValue() < TRAP_MAX && next != null && now >= next) {
 				entry.setValue(entry.getValue() + 1);
 				if (entry.getValue() < TRAP_MAX) {
-					NEXT_CHARGE.put(entry.getKey(), now + TRAP_CHARGE_TICKS);
+					NEXT_CHARGE.put(entry.getKey(), now + scaled(TRAP_CHARGE_TICKS));
 				} // full: NEXT_CHARGE stays (in the past) so the action bar says "trap (n/n) ready!"
 			}
 			return false;
